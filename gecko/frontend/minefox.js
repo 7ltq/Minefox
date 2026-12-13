@@ -141,6 +141,7 @@
     item("Pause background tabs now", () => state.suspendIdleTabs({ minimumAgeMs: 0 }), "minefox-pause-now");
     const compact = item("Compact interface", () => Services.prefs.setIntPref("browser.uidensity", compact.checked ? 1 : 0), "minefox-compact", "checkbox");
     body.append(create("toolbarseparator"));
+    item("Import browser data…", () => state.openBrowserImport(), "minefox-import-browser");
     item("Import from Waterfox…", () => {
       const file = Services.dirsvc.get("GreD", Ci.nsIFile).parent; file.append("Minefox.exe");
       const process = Cc["@mozilla.org/process/util;1"].createInstance(Ci.nsIProcess);

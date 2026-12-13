@@ -153,7 +153,7 @@ fn data_profile(path: &Path) -> bool {
         .any(|name| path.join(name).is_file())
 }
 
-pub fn discover(base: &Path) -> Result<PathBuf, String> {
+pub fn profiles(base: &Path) -> Result<Vec<PathBuf>, String> {
     let ini = fs::read_to_string(base.join("profiles.ini")).map_err(|_| {
         "No Waterfox profile found. Use --source-profile to select a directory.".to_string()
     })?;
@@ -182,10 +182,15 @@ pub fn discover(base: &Path) -> Result<PathBuf, String> {
                 PathBuf::from(path)
             };
             if data_profile(&path) {
-                profiles.push(path);
+                profiles.push(path.canonicalize().map_err(|e| e.to_string())?);
             }
         }
     }
+    Ok(profiles)
+}
+
+pub fn discover(base: &Path) -> Result<PathBuf, String> {
+    let profiles = profiles(base)?;
     // Ignore empty legacy profiles. Never guess between multiple used profiles.
     match profiles.as_slice() {
         [path] => path.canonicalize().map_err(|e| e.to_string()),
@@ -229,6 +234,13 @@ fn filtered_preferences(bytes: &[u8]) -> Result<String, String> {
 }
 
 pub fn import(source: &Path, destination: &Path) -> Result<Value, String> {
+    import_from("Waterfox", source, destination)
+}
+
+pub fn import_from(browser: &str, source: &Path, destination: &Path) -> Result<Value, String> {
+    if !["Firefox", "Waterfox"].contains(&browser) {
+        return Err("Unsupported Gecko profile source".into());
+    }
     let source = source.canonicalize().map_err(|e| e.to_string())?;
     if !data_profile(&source) {
         return Err("The source directory contains no Waterfox browsing data.".into());
@@ -282,7 +294,7 @@ pub fn import(source: &Path, destination: &Path) -> Result<Value, String> {
     // Intentionally exclude live site storage/extension databases: they cannot
     // be copied as a coherent snapshot across many files while a browser runs.
     // Cookies, saved logins, bookmarks/history and form data use the stores above.
-    let report = json!({"application":"Minefox", "source_browser":"Waterfox", "source_profile":source,
+    let report = json!({"application":"Minefox", "source_browser":browser, "source_profile":source,
         "destination_profile":destination, "method":"SQLite online backup (read-only source)",
         "files":copied, "extensions_imported":false,
         "limits":["Only committed database data is included", "Some websites require a fresh sign-in", "Live site storage, passkeys and extensions are not copied"]});

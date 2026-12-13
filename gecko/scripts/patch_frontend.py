@@ -21,7 +21,7 @@ import struct
 import tempfile
 import zipfile
 
-PATCHER_VERSION = 8
+PATCHER_VERSION = 9
 MANIFEST_RELATIVE = Path("minefox/frontend-manifest.json")
 ARCHIVES = ("omni.ja", "browser/omni.ja")
 EOCD = struct.Struct("<4s4H2LH")
@@ -30,6 +30,13 @@ MARKER = "// Minefox frontend overlay v1"
 DARK_THEME = "chrome/browser/content/builtin-themes/dark/manifest.json"
 BRAND_PATH = "chrome/browser/content/branding/"
 BRAND_ASSETS = {"icon16.png", "icon32.png", "icon48.png", "icon64.png", "icon128.png", "about-logo.png", "about-logo@2x.png", "about-logo-private.png", "about-logo-private@2x.png", "about.png", "about-logo.svg", "about-wordmark.svg", "firefox-wordmark.svg"}
+STARTUP_LOGOS = {
+    "chrome/browser/content/activity-stream/data/content/assets/splash-logo.svg",
+    "chrome/browser/builtin-addons/newtab/data/data/content/assets/firefox.svg",
+    "chrome/browser/content/browser/logos/firefox.svg",
+    "chrome/browser/skin/classic/browser/sidebar/firefox.svg",
+    "chrome/browser/skin/classic/browser/window-firefox.svg",
+}
 BROWSER_CSS = "chrome/browser/skin/classic/browser/browser.css"
 BROWSER_DOCUMENT = "chrome/browser/content/browser/browser.xhtml"
 BROWSER_INIT = "chrome/browser/content/browser/browser-init.js"
@@ -297,9 +304,9 @@ def plan_archive(path: Path, relative: str, previous: dict | None) -> tuple[dict
             raise PatchError(f"CRC failure in {relative}: {bad}")
         for name in names:
             asset = name.removeprefix(BRAND_PATH) if name.startswith(BRAND_PATH) else None
-            if asset in BRAND_ASSETS:
+            if asset in BRAND_ASSETS or name in STARTUP_LOGOS:
                 data = archive.read(name)
-                new_data = (BRANDING / asset).read_bytes()
+                new_data = (BRANDING / ("about-logo.svg" if name in STARTUP_LOGOS else asset)).read_bytes()
                 if data != new_data:
                     changes[name] = new_data
                     entry_reports.append({"path": name, "original_sha256": sha256(data), "sha256": sha256(new_data)})

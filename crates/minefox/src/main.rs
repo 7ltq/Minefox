@@ -11,6 +11,7 @@ use std::{
     process::{Command, ExitCode},
 };
 
+mod first_run;
 mod waterfox;
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -177,7 +178,7 @@ fn run() -> Result<(), String> {
         );
         return Ok(());
     }
-    let profile = if options.import_waterfox {
+    let mut profile = if options.import_waterfox {
         let source = if let Some(path) = &options.source_profile {
             path.clone()
         } else {
@@ -211,12 +212,34 @@ fn run() -> Result<(), String> {
     } else {
         profile_path(&options)?
     };
+    let mut native_import = false;
+    if !options.import_waterfox
+        && !options.private
+        && options.profile.is_none()
+        && env::var_os("MINEFOX_PROFILE_DIR").is_none()
+        && first_run::needs_setup(&profile)
+    {
+        let roaming =
+            PathBuf::from(env::var_os("APPDATA").ok_or("Cannot locate browser profiles")?);
+        let base = PathBuf::from(env::var_os("LOCALAPPDATA").ok_or("Cannot locate Minefox data")?)
+            .join("Minefox");
+        let sources = first_run::sources(&roaming);
+        let choice = first_run::ask(&sources)?;
+        let outcome = first_run::apply(choice, &sources, &base, &profile)?;
+        if outcome.cancelled {
+            return Ok(());
+        }
+        profile = outcome.profile;
+        native_import = outcome.native_import;
+    }
     fs::create_dir_all(&profile).map_err(|error| format!("Cannot create your profile: {error}"))?;
-    Command::new(runtime.join("MinefoxRuntime.exe"))
+    let mut browser = Command::new(runtime.join("MinefoxRuntime.exe"));
+    browser
         .args(browser_arguments(&runtime, &profile, &options))
         .current_dir(&runtime)
         .env_remove("XUL_APP_FILE")
         .env("MOZ_CRASHREPORTER_DISABLE", "1")
+        .env("MINEFOX_OPEN_IMPORT", if native_import { "1" } else { "" })
         .spawn()
         .map_err(|error| format!("Could not start Gecko: {error}"))?;
     Ok(())

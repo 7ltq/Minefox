@@ -39,9 +39,9 @@ def package(directory, output):
                 raise ValueError(f'Unexpected package link: {path}')
             entries[path.relative_to(directory).as_posix()] = path
 
-    source_roots = ('gecko', 'crates', 'scripts', 'assets', 'docs', '.github/workflows')
+    source_roots = ('gecko', 'crates', 'scripts', 'assets', 'docs', 'installer', '.github')
     allowed = {'.py', '.rs', '.toml', '.lock', '.json', '.ini', '.html', '.css', '.js',
-               '.png', '.ico', '.svg', '.md', '.txt', '.ps1', '.bat', '.yml', '.yaml'}
+               '.png', '.ico', '.svg', '.md', '.txt', '.ps1', '.bat', '.yml', '.yaml', '.iss'}
     for folder in source_roots:
         for path in sorted((ROOT / folder).rglob('*')):
             if (not path.is_file() or path.suffix not in allowed
@@ -50,7 +50,7 @@ def package(directory, output):
             if path.is_symlink() or not path.resolve().is_relative_to(ROOT):
                 raise ValueError(f'Unexpected source link: {path}')
             entries['source/' + path.relative_to(ROOT).as_posix()] = path
-    for name in ('README.md', 'LICENSE', 'Cargo.toml', 'Cargo.lock', 'build.bat', 'build-all.bat',
+    for name in ('README.md', 'CONTRIBUTING.md', 'LICENSE', 'Cargo.toml', 'Cargo.lock', 'build.bat', 'build-all.bat',
                  'build-shell.bat', 'test.bat', 'rust-toolchain.toml', '.gitignore'):
         path = ROOT / name
         if path.is_file():

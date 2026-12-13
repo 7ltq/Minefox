@@ -1,56 +1,24 @@
-Minefox 0.15.0 - Windows x64 development build
+Minefox 0.18.0 - Windows x64 preview
 
-Extract the entire folder and start Minefox.exe.
-Keep the runtime folder beside it. Create-shortcut.bat creates a Minefox
-Start menu entry with the correct icon and taskbar application ID.
-Use the launcher or this entry, rather than the internal engine executable.
+Installer: run Minefox-Setup-0.18.0-windows-x64.exe.
+Portable ZIP: extract the entire folder and start Minefox.exe.
+Use the launcher, not the internal engine executable.
 
-The fox button opens Minefox controls. Minefox Settings has Privacy, Performance
-and Network sections. uBlock Origin is installed by default from a signed,
-hash-pinned XPI. It can be disabled or removed.
+On the first normal launch, choose Firefox, Waterfox, another browser,
+or Start fresh. Original browser profiles are preserved. Other browsers
+use Gecko's native import assistant and offer the data they support.
+Extensions, passkeys and live site storage are not copied by the profile importer.
+Some websites require a fresh sign-in; a Primary Password remains necessary.
 
-Privacy settings include cookie rejection, JSON export (contains session secrets),
-explicit cookie deletion, cleanup on close, JavaScript blocking, fingerprinting
-resistance, letterboxing and WebRTC control. All destructive modes are opt-in.
-The Mullvad link opens a check website; no VPN control or Tor routing is provided.
+The fox menu opens import, tab and privacy tools. The pencil on New Tab opens
+background colors, a local wallpaper, layout and shortcut settings.
+Qwant is the default search. Signed uBlock Origin is included.
 
-The fox button also provides:
-- Pause background tabs now or automatically after five idle minutes.
-- Use compact spacing, open privacy settings, import Waterfox or check updates.
-- Active/pinned tabs, media/calls, active downloads, filled forms, private tabs
-  and tabs marked "Keep this tab awake" stay loaded.
-- Select a paused tab to resume it. Sites can make new network requests.
+Personal profiles: %LOCALAPPDATA%\Minefox
+Installer program: %LOCALAPPDATA%\Programs\Minefox
+Uninstall keeps personal profiles. The installer does not change your default
+browser or enable startup tasks. Choose defaults in Windows Settings.
 
-Qwant is the normal/private default search. The new tab contains search
-and optional favorites, managed with the pencil button.
-Strict tracking protection, cookie partitioning, HTTPS-Only and Global
-Privacy Control are enabled. Site exceptions remain available.
-Sandboxing, site isolation, Safe Browsing and extension signatures stay active.
-
-WATERFOX
-Run Import-Waterfox.bat or Minefox.exe --import-waterfox.
-Waterfox can remain open. Cookies, bookmarks/history, encrypted passwords,
-form history and compatible settings are copied into a new Minefox profile.
-The original and existing Minefox profiles are preserved.
-A configured Primary Password remains necessary.
-Extensions, passkeys, Local Storage and IndexedDB are not copied.
-Some websites require a fresh sign-in.
-
-PROFILE
-Default: %LOCALAPPDATA%\Minefox\Profile
-After import: the selected folder under %LOCALAPPDATA%\Minefox\Profiles
-Other profile: Minefox.exe --profile-dir "C:\Minefox-Test"
-
-Ctrl+L address bar; Ctrl+T new tab; Ctrl+W close; Ctrl+Shift+T reopen;
-Ctrl+D bookmark; Ctrl+F find; Ctrl+J downloads; Ctrl+Shift+A extensions;
-Ctrl+Shift+P private window; F11 full screen.
-
-LIMITS
-Based on Firefox/Gecko 162.0 en-US. Native code and DLLs retain upstream bytes;
-the native executable has Minefox resources and is unsigned, not Mozilla-signed.
-An own full Gecko source build and signed security update channel are unfinished.
-"Check security updates" reports Mozilla's engine version; it installs nothing.
-No browser guarantees anonymity or complete security.
-
-Source, modified Mozilla resources and licenses are included under source/.
-SHA256SUMS.txt describes package contents. No personal profiles are included.
+This is an unsigned preview. A signed automatic updater is not available yet.
+Download updates only from https://github.com/7ltq/Minefox/releases.
+Source, modified Mozilla resources, third-party notices and licenses are included.

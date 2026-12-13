@@ -1,0 +1,36 @@
+name: Bug report
+description: Help make the Minefox preview more reliable
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: "Please reproduce in a test profile where possible. Do not upload personal profiles, cookies, passwords or encryption keys."
+  - type: input
+    id: version
+    attributes:
+      label: Minefox version
+      placeholder: "0.18.0"
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      placeholder: "Windows 11 x64"
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected and actual behavior
+    validations:
+      required: true
+  - type: input
+    id: import
+    attributes:
+      label: Source browser and data type, if this concerns import
+      placeholder: "For example: Firefox, bookmarks"

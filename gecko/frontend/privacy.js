@@ -2,6 +2,14 @@
 (() => {
   const ready = () => {
     const state = window.Minefox;
+    state.openBrowserImport=()=>{
+      const {MigrationUtils}=ChromeUtils.importESModule('moz-src:///browser/components/migration/MigrationUtils.sys.mjs');
+      return MigrationUtils.showMigrationWizard(window,{entrypoint:MigrationUtils.MIGRATION_ENTRYPOINTS.FIRSTRUN});
+    };
+    if(Services.env.get('MINEFOX_OPEN_IMPORT')==='1'){
+      Services.env.set('MINEFOX_OPEN_IMPORT','');
+      window.setTimeout(()=>state.openBrowserImport(),0);
+    }
     state.reclaimMemory=()=>new Promise(resolve=>{
       Services.obs.notifyObservers(null,'child-mmu-request');
       Cc['@mozilla.org/memory-reporter-manager;1'].getService(Ci.nsIMemoryReporterManager).minimizeMemoryUsage(()=>resolve(true));

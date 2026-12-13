@@ -1,0 +1,11 @@
+Minefox desktop preview
+
+This installs Minefox for your Windows user account. Administrator rights are not required. Your default browser and startup settings are not changed.
+
+On the first normal launch you can import data from Firefox or Waterfox, open the import assistant for other browsers, or start fresh. Import is optional. Original browser profiles are kept. Available data varies by browser; extensions and passkeys are not imported.
+
+Uninstalling removes the program and its browser registration. Your personal Minefox profiles stay in %LOCALAPPDATA%\Minefox.
+
+This is an unsigned preview. Windows may show a publisher or reputation warning. An independent signed automatic update service is not available yet. Download updates only from https://github.com/7ltq/Minefox/releases.
+
+Minefox is independent of Mozilla and Waterfox. It includes Mozilla Gecko and signed uBlock Origin. Third-party notices, licenses and corresponding modified resource/source files are included in the installation. The Minefox project source is also available on GitHub.

@@ -1,6 +1,6 @@
 # Minefox Gecko implementation
 
-Version 0.17 uses the official checksum-pinned Firefox 162.0 en-US Windows runtime, its own Rust launcher, native Windows resource branding and own frontend modules. Both native process descriptions read Minefox. Account-menu product advertisements are disabled in the source and mobile-client copy identifies Firefox accurately. Sync is explicitly a Mozilla service.
+Version 0.18 uses the official checksum-pinned Firefox 162.0 en-US Windows runtime, its own Rust launcher, native Windows resource branding and own frontend modules. Both native process descriptions read Minefox. Startup/splash logos and the first-launch dialog use Minefox branding. Account-menu product advertisements are disabled in the source and mobile-client copy identifies Firefox accurately. Sync is explicitly a Mozilla service.
 
 ## Identity and native code
 
@@ -30,7 +30,7 @@ Fission/site isolation, sandboxing, Safe Browsing, TLS validation, permissions a
 
 These settings do not guarantee no network traffic, anonymity or complete security. Security-list and signed-extension updates can contact services. Checking releases explicitly contacts Mozilla product-details without cookies and reports newer engine versions; it does not install anything.
 
-An independent signed update channel, full native Gecko source build, installer and default-browser registration remain unfinished. Mozilla updates have not been validated as a safe Minefox update path. Maintain pinned packages and rerun checks before upgrades.
+An independent signed update channel and full native Gecko source build remain unfinished. The per-user Windows installer includes Start menu/browser registration and keeps profiles on uninstall. Choosing a default browser remains a Windows/user action. Mozilla updates have not been validated as a safe Minefox update path. Maintain pinned packages and rerun checks before upgrades.
 
 Waterfox's [full source tree](https://github.com/BrowserWorks/waterfox) and [product configuration](https://github.com/BrowserWorks/waterfox/blob/current/waterfox/build/mozconfig.common) informed the direction. Waterfox's native release infrastructure is beyond the current derivative.
 

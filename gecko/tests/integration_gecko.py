@@ -52,6 +52,7 @@ CHECK_NAMES = (
     "live_waterfox_import_cookie_login_bookmark_roundtrip",
     "legacy_waterfox_encrypted_login_migration",
     "cookie_cleanup_on_close",
+    "native_browser_import_assistant",
 )
 
 
@@ -593,6 +594,7 @@ def main():
                 require(value==expected,f'Privacy control failed: {pref}: {value}')
             driver.script("document.querySelector('.main-content').scrollTop=0;")
             driver.screenshot(screenshots/'12-minefox-settings.png',chrome=True)
+            driver.screenshot(screenshots/'16-privacy-content.png')
             driver.click('#category-MinefoxTabs')
             wait_for('native tabs category',driver.current_url,lambda v:v.endswith('#minefoxTabs'))
             driver.click('[id="setting-sidebar.verticalTabs"]')
@@ -871,6 +873,19 @@ def main():
             return {'cookie_removed_after_restart':True}
 
         check('cookie_cleanup_on_close',check_cookie_cleanup)
+        def check_browser_import():
+            with driver.chrome():
+                require(driver.script("return !!window.Minefox.openBrowserImport;"),'Browser import entry missing')
+                driver.script("const done=arguments[arguments.length-1];Promise.resolve(window.Minefox.openBrowserImport()).then(()=>done(true),e=>done({error:String(e)}));",asynchronous=True)
+            handles=driver.command('GET','/window/handles')
+            for handle in handles:
+                driver.command('POST','/window',{'handle':handle})
+                if driver.current_url().startswith('about:preferences'):break
+            ready=wait_for('native browser import dialog',lambda:driver.script("return !!document.querySelector('migration-wizard');"))
+            require(ready,'Native migration assistant was not created')
+            driver.screenshot(screenshots/'17-browser-import.png')
+            return {'native_wizard_created':True,'personal_data_imported':False}
+        check('native_browser_import_assistant',check_browser_import)
         report["status"] = "passed"
         exit_code = 0
     except Exception as error:

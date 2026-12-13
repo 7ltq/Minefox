@@ -1,61 +1,73 @@
-# Minefox
+<p align="center"><img src="assets/minefox-master.png" width="110" alt="Minefox — fox with a mining helmet"></p>
+<h1 align="center">Minefox</h1>
+<p align="center">An independent Gecko browser for Windows.<br>Qwant search. A quiet New Tab. Privacy controls within reach.</p>
+<p align="center"><a href="https://github.com/7ltq/Minefox/actions/workflows/minefox-windows.yml"><img src="https://github.com/7ltq/Minefox/actions/workflows/minefox-windows.yml/badge.svg" alt="Windows build"></a></p>
+<p align="center"><a href="https://github.com/7ltq/Minefox/releases/download/v0.18.0/Minefox-Setup-0.18.0-windows-x64.exe"><strong>Download Windows installer</strong></a> · <a href="https://github.com/7ltq/Minefox/releases/tag/v0.18.0">Release notes & portable ZIP</a> · <a href="https://github.com/7ltq/Minefox/issues">Report a bug</a></p>
 
-<img src="assets/minefox-master.png" width="96" alt="Minefox fox with mining helmet">
+## Try the preview
 
-## Version 0.17
+1. Download **Minefox-Setup-0.18.0-windows-x64.exe** from the release above.
+2. Install for your Windows user account; administrator rights are not required.
+3. On the first normal launch, choose an import source or **Start fresh**.
 
-The New Tab pencil opens a customization sidebar: background colors, a local wallpaper, content position, logo/search/shortcut switches, and shortcut management. Choices persist in the profile. Wallpapers stay local and are resized to at most 1920 × 1080 to limit storage and decoded-image memory.
+Windows 10 version 2004 or later / Windows 11, x64. The installer does not change your default browser or enable startup tasks. It registers Minefox as an available browser. A portable ZIP is also provided.
 
-Settings now use the compact dark navigation and grouped controls shown in the Waterfox reference. The default-browser illustration uses the Minefox icon. The account menu no longer advertises mobile Firefox, Monitor, Relay or VPN products. Mobile-client instructions name Firefox accurately rather than promising a nonexistent Minefox app. Sync remains available through a clearly named Mozilla account. Minefox support links to this repository.
+**This is an unsigned preview.** Windows may display an unknown-publisher or reputation warning. An independent signed automatic updater is not available yet. Keep another browser available and get new builds from [Releases](https://github.com/7ltq/Minefox/releases).
 
-Own English **Privacy** and **Tabs & appearance** categories live inside native `about:preferences`, using Gecko controls, search and navigation. Privacy is the first category with a blue accent and a dedicated toolbar button. The fox menu also uses native controls. Windows process descriptions now read simply **Minefox**.
+## Make it yours
 
-Signed uBlock Origin is installed by default and remains user-disableable. Cookie deletion and JSON export, cookie rejection, opt-in cleanup on close, JavaScript blocking, fingerprinting resistance, letterboxing, referrer and WebRTC controls are available. Cookie exports contain session secrets: never share or commit them. Mullvad connection checking opens the official check site; Minefox does not control the VPN or provide Tor routing.
+<img src="assets/screenshots/new-tab-customization.png" alt="Minefox New Tab with the customization sidebar" width="960">
 
-New tab tools copy links without known tracking parameters or copy every web tab link in the window. Layout controls expose native density, vertical tabs, tab width and previews. Idle pausing defaults to two minutes and is adjustable. Memory is reclaimed after closing tabs, with a ten-second debounce and an off switch. The back/forward document cache defaults to two pages, with Automatic and Minimum memory options; memory reclamation can release cached pages and require reloads. See [measurements](gecko/PERFORMANCE.md) and the [Waterfox comparison](gecko/WATERFOX.md).
+The pencil opens background colors, a local wallpaper, layout and switches for the logo, search and shortcuts. Changes stay in your profile. Wallpapers are resized to at most 1920 × 1080; no remote wallpaper or favicon service is used.
 
-Idle process prelaunch is disabled while active site isolation and sandboxing remain enabled. The native toolbar uses Minefox charcoal/blue colors in normal browsing. Automation retains its visible warning colors.
+## Built around everyday browsing
 
-Current package: `dist/Minefox-0.17.0-windows-x64.zip`. The bundled uBlock XPI is hash-pinned; matching upstream source is included in `third-party-source/`. Own source, icon and full history remain in this repository.
+| | Minefox preview |
+| --- | --- |
+| Engine & extensions | Gecko 162.0 with signed Firefox WebExtension compatibility; uBlock Origin included |
+| Search | Qwant for normal and private windows; search suggestions off by default |
+| Privacy | Strict tracking protection, partitioned cookies, HTTPS-Only and Global Privacy Control |
+| Your controls | Cookie deletion/export, optional cleanup on exit, script blocking, fingerprinting/letterboxing, WebRTC and referrer controls |
+| Tabs & memory | Adjustable idle pausing, protected active/media/form tabs, keep-awake markers and memory reclamation after closing tabs |
+| Small tools | Copy a link without known tracking parameters; copy all web tab links; native layout and density controls |
 
-A Gecko browser for Windows with Firefox WebExtensions, Qwant search, an English interface and its own fox-and-mining-helmet identity.
+The prominent **Privacy** entry and toolbar button lead to native settings. Cookie exports contain sign-in secrets; keep them private. Fingerprinting options and the Mullvad connection-check link do not provide Tor routing, VPN control or Tor-level anonymity.
 
-Extract the full package and start **Minefox.exe**. Keep the runtime folder next to it.
+<details><summary>Privacy settings preview</summary>
+<p><img src="assets/screenshots/privacy.png" alt="Minefox native Privacy settings in an automated test profile" width="960"></p>
+</details>
 
-The fox button opens Minefox controls: pause background tabs, enable automatic memory saving, use compact spacing, open privacy settings, import Waterfox data or check security releases. A tab's context menu includes **Keep this tab awake**. `Create-shortcut.bat` creates an own Start menu entry with the correct icon and Windows AppUserModelID. Use this entry when pinning Minefox.
+## Bring your data
 
-## Current features
+The first-launch window detects Firefox and Waterfox profiles on the PC. Import creates a separate Minefox profile and preserves the original. Cookies, bookmarks/history, form data and encrypted saved logins are copied with their encryption keys. A configured Primary Password is still required. SQLite's online backup includes committed data while the source browser is open.
 
-- Qwant is the normal/private default search; all browser UI is English.
-- Own native executable name, Windows product metadata, application icon groups and taskbar identity.
-- Background tabs can pause after two idle minutes (adjustable) or on request. Active/pinned tabs, media/calls, active downloads, private tabs, filled forms and explicit keep-awake markers are protected.
-- No spare preallocated content processes, on-demand session restoration, disabled browser ML features and preserved Mozilla startup archive optimization.
-- Strict tracking protection, partitioned third-party cookies, fingerprinting protection, HTTPS-Only and Global Privacy Control. Suggestions, speculative connections, selected telemetry, studies and recommendations are off.
-- Site isolation, sandboxing, Safe Browsing, TLS checks and extension signatures stay enabled.
-- Updated the importer's SQLite dependency after a RustSec advisory.
+**Chrome, Edge or another browser…** opens Gecko's native import assistant, where you choose supported data. Availability depends on the source browser and its encryption; recent Chromium cookies/passwords may require an export. Native bookmark/password file import is also available. The fox menu can open the assistant later.
 
-[Validation](gecko/VALIDATION.md) and [performance measurements](gecko/PERFORMANCE.md) describe results and limits. These defaults do not guarantee anonymity or complete security.
+Extensions, passkeys, Local Storage and IndexedDB are not copied by the Firefox/Waterfox profile importer. Some websites require a fresh sign-in. Nothing is imported when you select **Start fresh**. Existing Minefox profiles are not prompted again.
 
-## Waterfox import
+## Profiles & uninstall
 
-Use `Import-Waterfox.bat` or `Minefox.exe --import-waterfox`. Cookies, bookmarks/history, form history, encrypted saved logins and compatible settings are copied into a separate new profile. Waterfox can remain open. The original and existing Minefox profiles are preserved.
+Personal profiles live under `%LOCALAPPDATA%\Minefox`. The installer uses `%LOCALAPPDATA%\Programs\Minefox`. Uninstall removes program files and browser registration, and keeps personal profiles. The portable launcher also uses a separate Minefox profile; it does not reuse your Firefox profile.
 
-Extensions, passkeys, Local Storage and IndexedDB are not imported. Some sites require a fresh sign-in. A configured Primary Password remains necessary.
+## Help improve Minefox
 
-## Development
+Found a problem? [Open a bug report](https://github.com/7ltq/Minefox/issues/new/choose) with your Minefox version, Windows version, steps and expected result. Never attach cookie exports, password files or a personal browser profile. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
-~~~powershell
+## Build & verification
+
+```powershell
 .\scripts\build-gecko.ps1
 cargo test --locked --workspace
 cargo clippy --locked -p minefox --all-targets -- -D warnings
 python -m unittest discover -s gecko/scripts -p 'test_*.py' -v
-.\scripts\verify-gecko.ps1 -OutputDirectory qa-artifacts/minefox-0.17
-cargo audit
+.\scripts\verify-gecko.ps1
 .\scripts\package.ps1
-~~~
+.\scripts\build-installer.ps1
+.\scripts\verify-installer.ps1
+```
 
-Requires Windows x64, Rust/MSVC, Python and 7-Zip. The build downloads and checks the [pinned Mozilla runtime](gecko/runtime.lock.json) without executing its installer. Tests use isolated profiles. The ZIP includes source and verified checksums.
+The installer compiler is version/hash-pinned and its publisher is checked before preparation. Installer QA requires no existing Minefox installation/registration and uses a separate program directory. CI builds the runtime, runs checks and produces both download formats. [Validation](gecko/VALIDATION.md) · [Measured performance and limits](gecko/PERFORMANCE.md) · [Architecture](gecko/README.md) · [Waterfox source review](gecko/WATERFOX.md).
 
-This is a branded Firefox/Gecko 162.0 runtime derivative, not a complete native Gecko source build. Windows resources are modified; executable code sections and Gecko DLLs retain upstream bytes. The rebranded native executable is **unsigned**, not Mozilla-signed. An own signed security update channel is unfinished. The release checker reports newer Mozilla engine versions; it does not install an update. [Architecture](gecko/README.md).
+Minefox currently modifies a pinned upstream runtime's branding resources and frontend; it is not a full native Gecko source fork. Executable code sections and engine DLLs retain upstream bytes. Sandbox, site isolation, Safe Browsing, TLS validation and extension signatures remain enabled. The original Lutra/Servo experiment remains in `crates/servo-integration` with [historical documentation](docs/servo-readme.md).
 
-The original Lutra/Servo prototype remains in `crates/servo-integration` with its [historical documentation](docs/servo-readme.md). Independent project; not an official Mozilla, Waterfox or Qwant product. [Notices](gecko/THIRD-PARTY-NOTICES.txt).
+Independent project; not an official Mozilla, Waterfox or Qwant product. Own code is MIT-licensed; bundled third-party components keep their licenses. Source, modified Mozilla resources, uBlock source and [notices](gecko/THIRD-PARTY-NOTICES.txt) are included in downloads.
