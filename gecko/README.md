@@ -1,6 +1,6 @@
 # Minefox Gecko implementation
 
-Version 0.16 uses the official checksum-pinned Firefox 162.0 en-US Windows runtime, its own Rust launcher, native Windows resource branding and own frontend modules. Both native process descriptions read Minefox.
+Version 0.17 uses the official checksum-pinned Firefox 162.0 en-US Windows runtime, its own Rust launcher, native Windows resource branding and own frontend modules. Both native process descriptions read Minefox. Account-menu product advertisements are disabled in the source and mobile-client copy identifies Firefox accurately. Sync is explicitly a Mozilla service.
 
 ## Identity and native code
 

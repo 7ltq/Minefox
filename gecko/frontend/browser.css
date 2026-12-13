@@ -55,3 +55,8 @@
 
 #minefox-panel .panel-subview-body { padding: 8px; min-width: 260px; }
 #minefox-panel checkbox { margin: 8px; }
+/* No third-party product ads, including when upstream account state refreshes. */
+#PanelUI-fxa-menu-get-firefox-mobile,
+#PanelUI-fxa-cta-menu,
+#PanelUI-fxa-menu-privacy-tools-separator,
+#appMenu-fxa-get-firefox-button { display: none !important; }

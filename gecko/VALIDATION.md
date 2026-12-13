@@ -1,4 +1,12 @@
-# Minefox 0.16 validation
+# Minefox 0.17 validation
+
+Windows x64, 13 December 2026. Sixteen isolated Gecko integration checks pass, including New Tab color/logo/position persistence, local PNG wallpaper upload/removal, appearance reset, shortcut management, native preferences navigation, privacy controls, signed extensions and Waterfox import. The account test opens the native account panel with Monitor/Relay/VPN promotion preferences enabled, verifies that the CTA remains hidden, the mobile link is absent from layout, and its old command creates no tab. Mozilla Sync remains enabled. No personal profile or actual account sign-in is used.
+
+Settings, native Home and startup, and customization screenshots were visually inspected against the supplied reference. The Firefox default-browser mascot is replaced with the Minefox icon. Wallpaper upload uses WebDriver's file input; the physical operating-system file picker is not automated. Wallpapers are raster-only, size/pixel-limited, downscaled to at most 1920 × 1080, and stored locally without network requests.
+
+Six Python patch/resource tests, 47 Rust workspace tests and launcher Clippy pass. The frontend patcher changes 33 browser-archive entries, preserves every other entry and retains Mozilla archive optimization. The root archive and executable code remain unchanged; Windows branding resources are independently modified. Current evidence: `qa-artifacts/minefox-0.17/integration-report.json`. The executable remains unsigned and an independent signed updater is unfinished. No new RAM or startup benchmark claim is made for this appearance-focused release; see [PERFORMANCE.md](PERFORMANCE.md) for prior measurements.
+
+## Historical Minefox 0.16 validation
 
 Windows x64, 13 December 2026. Both Minefox.exe and MinefoxRuntime.exe expose FileDescription **Minefox**, ProductName Minefox and ProductVersion 0.16.0. Native resource tests verify that code sections, entry point and application manifests remain unchanged, and every application icon group is replaced.
 

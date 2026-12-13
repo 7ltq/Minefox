@@ -21,7 +21,7 @@ import struct
 import tempfile
 import zipfile
 
-PATCHER_VERSION = 7
+PATCHER_VERSION = 8
 MANIFEST_RELATIVE = Path("minefox/frontend-manifest.json")
 ARCHIVES = ("omni.ja", "browser/omni.ja")
 EOCD = struct.Struct("<4s4H2LH")
@@ -35,6 +35,9 @@ BROWSER_DOCUMENT = "chrome/browser/content/browser/browser.xhtml"
 BROWSER_INIT = "chrome/browser/content/browser/browser-init.js"
 PREFERENCES_INIT = "chrome/browser/content/browser/preferences/preferences.js"
 PREFERENCES_CSS = "chrome/browser/skin/classic/browser/preferences/preferences.css"
+SYNC_UI = "chrome/browser/content/browser/browser-sync.js"
+SYNC_STRINGS = "localization/en-US/browser/sync.ftl"
+DEFAULT_BROWSER = "chrome/browser/content/browser/preferences/config/default-browser.mjs"
 FRONTEND = Path(__file__).resolve().parents[1] / "frontend"
 BRANDING = FRONTEND.parent / "branding"
 MIDNIGHT_COLORS = {
@@ -232,6 +235,39 @@ def patch_branding(text: str, name: str) -> str:
     return text
 
 
+def patch_sync_ui(text):
+    marker = '// Minefox product surfaces v1'
+    if marker in text:
+        return text
+    start = text.index('  updateCTAPanel(anchor) {')
+    end = text.index('\n  /**\n   * Updates the title and description of a privacy tools CTA button', start)
+    text = text[:start] + '  updateCTAPanel() {\n    // Minefox product surfaces v1: sync is not an advertising surface.\n    PanelMultiView.getViewNode(document, "PanelUI-fxa-cta-menu").hidden = true;\n  },\n' + text[end:]
+    text = replace_once(text, 'mobileBtn.hidden = false;', 'mobileBtn.hidden = true;', 'mobile menu, signed out')
+    text = replace_once(text, 'mobileBtn.hidden = syncOn;', 'mobileBtn.hidden = true;', 'mobile menu, signed in')
+    start = text.index('  openGetFirefoxMobile() {')
+    end = text.index('  openSyncedTabsPanel() {', start)
+    return text[:start] + '  openGetFirefoxMobile() { /* No Minefox mobile product is offered. */ },\n\n' + text[end:]
+
+
+def patch_product_strings(text, name):
+    if name == SYNC_STRINGS:
+        for old, new in [
+            ('fxa-menu-sign-in-promo-heading = Sign in to sync', 'fxa-menu-sign-in-promo-heading = Mozilla account'),
+            ('fxa-menu-sign-in-promo-message = Get your data everywhere', 'fxa-menu-sign-in-promo-message = Sync using Mozilla services'),
+            ('fxa-menu-signed-out-title = Sign in to sync', 'fxa-menu-signed-out-title = Mozilla account'),
+        ]:
+            if new not in text: text = replace_once(text, old, new, name)
+    # Upstream mobile clients are Firefox, not a nonexistent Minefox product.
+    # Preserve the desktop product and technical Android debugging references.
+    if name.startswith('localization/en-US/browser/'):
+        lines = text.splitlines(keepends=True)
+        for index, line in enumerate(lines):
+            if any(word in line for word in ('mobile', 'Android', 'iOS')):
+                lines[index] = re.sub(r'\{ -brand-(?:product|short|shorter)-name \}', 'Firefox', line)
+        text = ''.join(lines)
+    return text
+
+
 def is_branding(name: str) -> bool:
     return any(name.endswith("/branding/" + leaf) for leaf in ("brand.ftl", "brand.properties", "brand.dtd"))
 
@@ -268,7 +304,7 @@ def plan_archive(path: Path, relative: str, previous: dict | None) -> tuple[dict
                     changes[name] = new_data
                     entry_reports.append({"path": name, "original_sha256": sha256(data), "sha256": sha256(new_data)})
                 continue
-            if not (is_branding(name) or name in {"modules/AboutNewTab.sys.mjs", "modules/HomePage.sys.mjs", DARK_THEME, BROWSER_CSS, BROWSER_DOCUMENT, BROWSER_INIT, PREFERENCES_INIT, PREFERENCES_CSS}):
+            if not (is_branding(name) or name in {"modules/AboutNewTab.sys.mjs", "modules/HomePage.sys.mjs", DARK_THEME, BROWSER_CSS, BROWSER_DOCUMENT, BROWSER_INIT, PREFERENCES_INIT, PREFERENCES_CSS, SYNC_UI, SYNC_STRINGS, DEFAULT_BROWSER} or (name.startswith("localization/en-US/browser/") and name.endswith(".ftl"))):
                 continue
             data = archive.read(name)
             text = data.decode("utf-8")
@@ -276,7 +312,17 @@ def plan_archive(path: Path, relative: str, previous: dict | None) -> tuple[dict
                 raise PatchError(f"Unreviewed line endings in {relative}/{name}")
             if (MARKER in text or (is_branding(name) and "= Minefox" in text)) and not (previous and current_hash == previous.get("sha256")):
                 raise PatchError("Patched/partially patched archive has no matching frontend manifest")
-            if name == PREFERENCES_INIT:
+            if name == DEFAULT_BROWSER:
+                new_text = text
+                for emotion in ('happy', 'concerned'):
+                    old = 'chrome://global/skin/illustrations/kit-' + emotion + '.svg'
+                    if old in new_text:
+                        new_text = replace_once(new_text, old, 'chrome://branding/content/icon128.png', name)
+            elif name == SYNC_UI:
+                new_text = patch_sync_ui(text)
+            elif name.startswith('localization/en-US/browser/') and name.endswith('.ftl') and not is_branding(name):
+                new_text = patch_product_strings(text, name)
+            elif name == PREFERENCES_INIT:
                 script = (FRONTEND / "preferences.js").read_text(encoding="utf-8")
                 new_text = text if script in text else replace_once(text, 'function init_all() {', 'function init_all() {\n  initMinefoxPreferences();', name) + "\n" + script
             elif name == PREFERENCES_CSS:
@@ -305,7 +351,7 @@ def plan_archive(path: Path, relative: str, previous: dict | None) -> tuple[dict
                 changes[name] = new_data
                 entry_reports.append({"path": name, "original_sha256": sha256(data), "sha256": sha256(new_data)})
         if relative == "browser/omni.ja":
-            required = {"modules/AboutNewTab.sys.mjs", "modules/HomePage.sys.mjs", "localization/en-US/branding/brand.ftl", DARK_THEME, BROWSER_INIT, PREFERENCES_INIT, PREFERENCES_CSS}
+            required = {"modules/AboutNewTab.sys.mjs", "modules/HomePage.sys.mjs", "localization/en-US/branding/brand.ftl", DARK_THEME, BROWSER_INIT, PREFERENCES_INIT, PREFERENCES_CSS, SYNC_UI, DEFAULT_BROWSER}
             if not required.issubset(names):
                 raise PatchError("Expected Firefox 162.0 frontend entries are missing")
         if not changes:

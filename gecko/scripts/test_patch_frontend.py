@@ -55,7 +55,7 @@ class FrontendTests(unittest.TestCase):
             first = patch.patch_runtime(runtime, HOME)
             self.assertEqual(first["runtime_version"], "162.0")
             self.assertEqual(patch.native_hashes(runtime), original_native)
-            self.assertEqual(sum(len(item["changed_entries"]) for item in first["archives"]), 23)
+            self.assertEqual(sum(len(item["changed_entries"]) for item in first["archives"]), 33)
             self.assertEqual((runtime / "omni.ja").read_bytes(), (RUNTIME / "omni.ja").read_bytes())
             for report in first["archives"]:
                 changed = {item["path"] for item in report["changed_entries"]}

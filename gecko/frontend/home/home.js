@@ -83,7 +83,7 @@
       remove.addEventListener('click',()=>{ favorites.splice(index,1);save();render(); }); row.append(text,remove);list.append(row);
     });
   };
-  document.getElementById('customize').addEventListener('click',()=>{ error.hidden=true;render();dialog.showModal(); });
+  document.getElementById('manage-favorites').addEventListener('click',()=>{ document.getElementById('customize-panel').close();error.hidden=true;render();dialog.showModal(); });
   document.getElementById('close-dialog').addEventListener('click',()=>dialog.close());
   form.addEventListener('submit',event=>{
     event.preventDefault(); error.hidden=true; const data=new FormData(form),label=String(data.get('label')).trim(),address=String(data.get('address')).trim();
@@ -97,4 +97,77 @@
     } catch { error.textContent='Enter a name and a valid web address.';error.hidden=false; }
   });
   render();
+})();
+
+// New-tab appearance uses ordinary, profile-local storage; no privileged bridge.
+(() => {
+  const KEY = 'minefox.home.appearance.v1';
+  const defaults = { background: 'midnight', position: 'center', logo: true, search: true, shortcuts: true, wallpaper: '' };
+  const colors = new Set(['midnight', 'ash', 'ocean', 'dusk']);
+  const panel = document.getElementById('customize-panel');
+  const status = document.getElementById('customize-status');
+  let settings = { ...defaults };
+  try {
+    const saved = JSON.parse(localStorage.getItem(KEY) || '{}');
+    if (colors.has(saved.background)) settings.background = saved.background;
+    if (['center','top'].includes(saved.position)) settings.position = saved.position;
+    for (const key of ['logo','search','shortcuts']) if (typeof saved[key] === 'boolean') settings[key] = saved[key];
+    if (typeof saved.wallpaper === 'string' && saved.wallpaper.length < 2800000 && /^data:image\/jpeg;base64,[a-z0-9+/=]+$/i.test(saved.wallpaper)) settings.wallpaper = saved.wallpaper;
+  } catch {}
+  const apply = () => {
+    const root = document.documentElement;
+    root.dataset.background = settings.background;
+    root.dataset.position = settings.position;
+    for (const key of ['logo','search','shortcuts']) root.dataset[key] = settings[key] ? 'on' : 'off';
+    root.style.setProperty('--wallpaper', settings.wallpaper ? `url("${settings.wallpaper}")` : 'none');
+    root.toggleAttribute('has-wallpaper', !!settings.wallpaper);
+    document.getElementById('remove-wallpaper').disabled = !settings.wallpaper;
+  };
+  const save = () => {
+    apply();
+    try { localStorage.setItem(KEY, JSON.stringify(settings)); status.textContent = ''; }
+    catch { status.textContent = 'Changes apply in this tab, but could not be saved in this window.'; }
+  };
+  const syncControls = () => {
+    for (const radio of panel.querySelectorAll('[name="background"]')) radio.checked = radio.value === settings.background;
+    document.getElementById('home-position').value = settings.position;
+    for (const key of ['logo','search','shortcuts']) document.getElementById('show-'+key).checked = settings[key];
+  };
+  document.getElementById('customize').addEventListener('click', () => { syncControls(); panel.showModal(); });
+  document.getElementById('close-customize').addEventListener('click', () => panel.close());
+  panel.addEventListener('change', event => {
+    const node = event.target;
+    if (node.name === 'background' && colors.has(node.value)) { settings.background = node.value; settings.wallpaper = ''; }
+    else if (node.id === 'home-position') settings.position = node.value;
+    else {
+      const key = node.id.replace('show-', '');
+      if (!['logo','search','shortcuts'].includes(key)) return;
+      settings[key] = node.checked;
+    }
+    save();
+  });
+  const upload = document.getElementById('wallpaper-file');
+  document.getElementById('choose-wallpaper').addEventListener('click', () => upload.click());
+  upload.addEventListener('change', async () => {
+    const file = upload.files[0]; if (!file) return;
+    let url;
+    try {
+      if (!['image/png','image/jpeg','image/webp'].includes(file.type) || file.size > 8*1024*1024) throw Error('Choose a PNG, JPEG or WebP image smaller than 8 MB.');
+      url = URL.createObjectURL(file);
+      const image = new Image(); image.src = url; await image.decode();
+      if (!image.naturalWidth || image.naturalWidth*image.naturalHeight > 24000000) throw Error('Choose an image with fewer than 24 million pixels.');
+      const scale = Math.min(1,1920/image.naturalWidth,1080/image.naturalHeight);
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(image.naturalWidth*scale)); canvas.height = Math.max(1, Math.round(image.naturalHeight*scale));
+      const context = canvas.getContext('2d'); context.fillStyle = '#18191d'; context.fillRect(0,0,canvas.width,canvas.height); context.drawImage(image,0,0,canvas.width,canvas.height);
+      const encoded = canvas.toDataURL('image/jpeg', 0.82);
+      if (encoded.length >= 2800000) throw Error('This image is too large to save. Choose a simpler image.');
+      settings.wallpaper = encoded; save();
+      canvas.width = canvas.height = 1;
+    } catch (error) { status.textContent = error.message || 'This image could not be opened.'; }
+    finally { if (url) URL.revokeObjectURL(url); upload.value = ''; }
+  });
+  document.getElementById('remove-wallpaper').addEventListener('click', () => { settings.wallpaper = ''; save(); });
+  document.getElementById('reset-appearance').addEventListener('click', () => { settings = { ...defaults }; save(); syncControls(); });
+  apply();
 })();

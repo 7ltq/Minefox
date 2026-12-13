@@ -15,6 +15,11 @@ function initMinefoxPreferences() {
   };
   const content = document.getElementById('mainPrefPane');
   const nav = document.getElementById('categories');
+  const support = document.getElementById('helpButton');
+  if (support) {
+    support.removeAttribute('support-page');
+    support.setAttribute('href', 'https://github.com/7ltq/Minefox/issues');
+  }
   // Keep the full upstream controls accessible without duplicate category names.
   for (const [id, title] of [['category-privacy', 'Advanced privacy'], ['category-tabs-browsing', 'Browsing']]) {
     const button = document.getElementById(id);

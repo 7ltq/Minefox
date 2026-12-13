@@ -1,18 +1,55 @@
-/* Native settings geometry, controls and theme. Only the Privacy entry is accented. */
+/* Minefox settings: native Gecko controls with the compact Waterfox layout. */
 :root {
-  --color-accent-primary: light-dark(#245fa0, #93b4e7);
-  --color-accent-primary-hover: light-dark(#1d5089, #aec9ef);
-  --color-accent-primary-active: light-dark(#184474, #c0d5f3);
+  color-scheme: dark;
+  --color-accent-primary: #93b4e7;
+  --color-accent-primary-hover: #aec9ef;
+  --color-accent-primary-active: #c0d5f3;
+  --background-color-canvas: #1b1b22;
+  --background-color-box: #23232c;
+  --text-color: #f0f0f5;
+  --text-color-deemphasized: #b6b6c3;
+  --card-background-color: #23232c;
+  --card-border: 1px solid #34343f;
+  --card-border-radius: 14px;
+  --card-box-shadow: 0 2px 3px #0002;
+  --card-padding: 22px;
+  --card-padding-inline: 22px;
+  --card-padding-block: 22px;
+  --button-border-radius: 5px;
+  --button-background-color: #35353f;
+  --button-background-color-hover: #41414e;
+  --button-text-color: #f0f0f5;
+  --page-nav-button-border-radius: 5px;
+  --page-nav-button-padding: 9px 10px;
+  --page-nav-button-text-color-selected: #93b4e7;
+  --page-nav-button-background-color-selected: #223141;
+  --page-nav-button-indicator-background-color: #93b4e7;
+  --page-nav-button-indicator-width: 3px;
 }
-#category-MinefoxPrivacy {
-  color: var(--color-accent-primary);
-  font-weight: 600;
-  border-inline-start: 3px solid currentColor;
+#category-MinefoxPrivacy { color: #93b4e7; font-weight: 600; }
+#categories { background: #1b1b22; }
+#categories moz-page-nav-button {
+  --page-nav-button-background-color: transparent;
+  --page-nav-button-background-color-hover: #292a34;
+  --page-nav-button-background-color-selected: #223141;
+  --page-nav-button-text-color-selected: #93b4e7;
+  --page-nav-button-border-radius: 5px;
+  --page-nav-button-border-radius-focused: 5px;
+  --page-nav-button-padding: 7px 10px;
+  --page-nav-button-indicator-background-color: #93b4e7;
+  --page-nav-button-indicator-width: 3px;
 }
-[id^="minefox-page-"] groupbox { margin-block: 0 24px; }
-[id^="minefox-page-"] groupbox h2 { margin-block: 0 12px; }
+#preferences-body { background: #1b1b22; }
+[id^="minefox-page-"] groupbox {
+  margin: 0 0 22px; padding: 22px; border: 1px solid #34343f;
+  border-radius: 14px; background: #23232c; box-shadow: 0 2px 3px #0002;
+}
+[id^="minefox-page-"] groupbox h2 { font-size: 16px; margin: 0 0 16px; }
 [id^="minefox-page-"] .description { margin-block: 8px; }
-[id^="minefox-page-"] button { margin-inline-start: 0; }
+[id^="minefox-page-"] button { margin-inline-start: 0; border-radius: 5px; }
+#supportShareIdeas, #more-from-mozilla-category, #category-more-from-mozilla { display: none !important; }
 @media (forced-colors: active) {
+  :root { --background-color-canvas: Canvas; --text-color: CanvasText; --card-background-color: Canvas; --card-border: 1px solid CanvasText; --button-text-color: ButtonText; --button-background-color: ButtonFace; --page-nav-button-text-color-selected: HighlightText; --page-nav-button-background-color-selected: Highlight; }
   #category-MinefoxPrivacy { color: LinkText; }
+  #categories,#preferences-body,[id^="minefox-page-"] groupbox { background: Canvas; color: CanvasText; border-color: CanvasText; }
 }

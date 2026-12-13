@@ -2,9 +2,11 @@
 
 Reviewed on 13 December 2026: Waterfox's current preferences document, preferences modules for tabs/privacy/appearance, and `WaterfoxBrowserStyle.sys.mjs`. This was a targeted source review, not a review of every subsystem.
 
+For 0.17, also inspected [native preferences CSS](https://github.com/BrowserWorks/waterfox/blob/current/browser/themes/shared/preferences/preferences.css), [content theme variables](https://github.com/BrowserWorks/waterfox/blob/current/waterfox/browser/components/theme/WaterfoxContentTheme.sys.mjs), and [Waterfox's preference overrides](https://github.com/BrowserWorks/waterfox/blob/current/waterfox/browser/themes/waterfox/content/preferences.css). The supplied Waterfox screenshot informed spacing, rectangular category selection and dark grouped controls. Minefox implements its own skin on the existing native widgets, rather than replacing them with a separate application-like settings page. The New Tab customization sidebar is an ordinary local page with no privileged bridge or remote wallpaper service.
+
 Waterfox's identity goes beyond branding. Its [settings guide](https://www.waterfox.com/support/preferences/) documents integrated tab/layout and privacy settings. Its [tree tabs](https://www.waterfox.com/support/waterfox-tree-tabs/) preserve parent/child branches; its [styles](https://www.waterfox.com/support/waterfox-browser-styles-and-colors/) include Nova and Photon. The [6.7.1 notes](https://www.waterfox.com/releases/6.7.1/) explain restored layout options and referrer/WebRTC controls.
 
-| Area | Waterfox reference | Minefox 0.16 |
+| Area | Waterfox reference | Minefox 0.17 |
 | --- | --- | --- |
 | Preferences | Native Gecko categories and controls | First-class Privacy and Tabs & appearance categories; no separate HTML settings modal |
 | Browser appearance | [Native style presets and preference mapping](https://github.com/BrowserWorks/waterfox/blob/current/waterfox/browser/components/theme/WaterfoxBrowserStyle.sys.mjs) | Restrained charcoal/blue chrome; native density, vertical-tab, tab-width and preview controls |

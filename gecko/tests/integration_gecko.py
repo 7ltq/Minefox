@@ -32,6 +32,7 @@ import zipfile
 
 
 EXPECTED_MAJOR = "162"
+ROOT = Path(__file__).resolve().parents[2]
 CONTAINERS_ID = "@testpilot-containers"
 PROBE_ID = "minefox-integration-probe@example.invalid"
 CHECK_NAMES = (
@@ -533,8 +534,8 @@ def main():
             require(action.scheme == "https" and action.hostname == "www.qwant.com", f"Unexpected search destination: {details['action']}")
             require((details.get("queryField") or {}).get("name") == "q", "Search form has no q query field")
             visible = driver.script("return {text:document.body.innerText, favorites:document.getElementById('favorites').hidden};")
-            require('MIDNIGHT' not in visible['text'] and 'Firefox Ã‚Â· Gecko' not in visible['text'] and visible['favorites'], 'Default home is not minimal')
-            driver.script("document.getElementById('customize').click(); const f=document.getElementById('favorite-form'); f.elements.label.value='Local test'; f.elements.address.value=arguments[0]; f.requestSubmit();", fixture_url)
+            require('MIDNIGHT' not in visible['text'] and 'Firefox Ãƒâ€šÃ‚Â· Gecko' not in visible['text'] and visible['favorites'], 'Default home is not minimal')
+            driver.script("document.getElementById('customize').click(); document.getElementById('manage-favorites').click(); const f=document.getElementById('favorite-form'); f.elements.label.value='Local test'; f.elements.address.value=arguments[0]; f.requestSubmit();", fixture_url)
             require(driver.script("return document.querySelector('#favorites a')?.href;") == fixture_url, 'Favorite was not added')
             driver.navigate(driver.current_url())
             wait_for('favorite persistence', lambda: driver.script("return document.querySelector('#favorites a')?.href;"), lambda value:value==fixture_url)
@@ -542,13 +543,31 @@ def main():
             layout = driver.script('return {width:innerWidth, scroll:document.documentElement.scrollWidth, height:innerHeight, scrollHeight:document.documentElement.scrollHeight};')
             require(layout['scroll'] <= layout['width'] and layout['scrollHeight'] <= layout['height'], f'Home overflows a narrow window: {layout}')
             driver.screenshot(screenshots / '08-home-narrow-favorite.png')
-            driver.script("document.getElementById('customize').click(); document.querySelector('#favorite-list button').click(); document.getElementById('close-dialog').click();")
+            driver.script("document.getElementById('customize').click(); document.getElementById('manage-favorites').click(); document.querySelector('#favorite-list button').click(); document.getElementById('close-dialog').click();")
             require(driver.script("return document.getElementById('favorites').hidden;"), 'Removing a favorite did not restore the clean home')
-            driver.script("document.getElementById('customize').click(); const f=document.getElementById('favorite-form'); f.elements.label.value='Invalid'; f.elements.address.value='javascript:alert(1)'; f.requestSubmit();")
+            driver.script("document.getElementById('customize').click(); document.getElementById('manage-favorites').click(); const f=document.getElementById('favorite-form'); f.elements.label.value='Invalid'; f.elements.address.value='javascript:alert(1)'; f.requestSubmit();")
             require(driver.script("return !document.getElementById('favorite-error').hidden && document.getElementById('favorites').hidden;"), 'Favorite accepted a non-web scheme')
             driver.script("document.getElementById('close-dialog').click();")
             driver.command('POST','/window/rect',{'width':1280,'height':900})
-            return {"method": details["method"], "search_action": details["action"], "query_field": details["queryField"], "links": details["links"]}
+            driver.click('#customize')
+            driver.click('[name="background"][value="ocean"]')
+            driver.click('#show-logo')
+            driver.script("const e=document.getElementById('home-position');e.value='top';e.dispatchEvent(new Event('change',{bubbles:true}));")
+            driver.click('#close-customize')
+            driver.navigate(driver.current_url())
+            saved=driver.script("return {background:document.documentElement.dataset.background,logo:document.documentElement.dataset.logo,position:document.documentElement.dataset.position};")
+            require(saved=={'background':'ocean','logo':'off','position':'top'},f'New-tab appearance did not persist: {saved}')
+            driver.click('#customize')
+            upload=driver.command('POST','/element',{'using':'css selector','value':'#wallpaper-file'})
+            driver.command('POST',f"/element/{upload['element-6066-11e4-a52e-4f735466cecf']}/value",{'text':str(ROOT/'gecko/branding/icon128.png')})
+            wait_for('local wallpaper',lambda:driver.script("return document.documentElement.hasAttribute('has-wallpaper');"))
+            driver.screenshot(screenshots/'14-newtab-customization.png')
+            driver.click('#remove-wallpaper')
+            require(driver.script("return !document.documentElement.hasAttribute('has-wallpaper');"),'Wallpaper was not removed')
+            driver.click('#reset-appearance')
+            require(driver.script("return document.documentElement.dataset.background==='midnight'&&document.documentElement.dataset.logo==='on';"),'Appearance defaults were not restored')
+            driver.click('#close-customize')
+            return {"customization_persisted":True,"local_wallpaper":True,"method": details["method"], "search_action": details["action"], "query_field": details["queryField"], "links": details["links"]}
 
         check("minimal_home_search_and_favorites", check_home_form)
 
@@ -585,6 +604,9 @@ def main():
                 with driver.chrome():
                     require(driver.script('return Services.prefs.getIntPref(arguments[0]);', pref) == value, f'Native memory setting failed: {pref}')
             driver.screenshot(screenshots/'13-minefox-tabs.png',chrome=True)
+            driver.click('#category-home')
+            wait_for('native home category',driver.current_url,lambda value:value.endswith('#home'))
+            driver.screenshot(screenshots/'15-native-home-settings.png',chrome=True)
             with driver.chrome():
                 cleaned=driver.script("return window.Minefox.cleanLink('https://example.com/path?utm_source=test&fbclid=123&q=keep#section');")
                 require(cleaned=='https://example.com/path?q=keep#section',f'Clean link corrupted the destination: {cleaned}')
@@ -633,6 +655,14 @@ def main():
                 updates=driver.script("const done=arguments[arguments.length-1];window.Minefox.checkUpdates().then(done);",asynchronous=True)
             require(updates.get('current')=='162.0' and updates.get('latest'),f'Security release check failed: {updates}')
             values['updates']=updates
+            with driver.chrome():
+                driver.script("for(const product of ['monitor','relay','vpn'])Services.prefs.setBoolPref('identity.fxaccounts.toolbar.pxiToolbarEnabled.'+product+'Enabled',true);")
+                driver.script("const done=arguments[arguments.length-1];gSync.toggleAccountPanel(null,new MouseEvent('mousedown',{button:0})).then(()=>done(true),e=>done({error:String(e)}));",asynchronous=True)
+                wait_for('native account panel',lambda:driver.script("return !!document.getElementById('PanelUI-fxa-cta-menu');"))
+                promo=driver.script('''window.gSync.updateCTAPanel();const count=gBrowser.tabs.length;window.gSync.openGetFirefoxMobile();return {cta:document.getElementById('PanelUI-fxa-cta-menu').hidden,mobile:getComputedStyle(document.getElementById('PanelUI-fxa-menu-get-firefox-mobile')).display,unchanged:gBrowser.tabs.length===count};''')
+                driver.script('PanelUI.hide();')
+            require(promo=={'cta':True,'mobile':'none','unchanged':True},f'Foreign product promotions still active: {promo}')
+            values['product_promotions_removed']=promo
             return values
 
         check('qwant_privacy_defaults_and_english_interface',check_privacy_and_search)

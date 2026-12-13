@@ -2,7 +2,11 @@
 
 <img src="assets/minefox-master.png" width="96" alt="Minefox fox with mining helmet">
 
-## Version 0.16
+## Version 0.17
+
+The New Tab pencil opens a customization sidebar: background colors, a local wallpaper, content position, logo/search/shortcut switches, and shortcut management. Choices persist in the profile. Wallpapers stay local and are resized to at most 1920 × 1080 to limit storage and decoded-image memory.
+
+Settings now use the compact dark navigation and grouped controls shown in the Waterfox reference. The default-browser illustration uses the Minefox icon. The account menu no longer advertises mobile Firefox, Monitor, Relay or VPN products. Mobile-client instructions name Firefox accurately rather than promising a nonexistent Minefox app. Sync remains available through a clearly named Mozilla account. Minefox support links to this repository.
 
 Own English **Privacy** and **Tabs & appearance** categories live inside native `about:preferences`, using Gecko controls, search and navigation. Privacy is the first category with a blue accent and a dedicated toolbar button. The fox menu also uses native controls. Windows process descriptions now read simply **Minefox**.
 
@@ -12,7 +16,7 @@ New tab tools copy links without known tracking parameters or copy every web tab
 
 Idle process prelaunch is disabled while active site isolation and sandboxing remain enabled. The native toolbar uses Minefox charcoal/blue colors in normal browsing. Automation retains its visible warning colors.
 
-Current package: `dist/Minefox-0.16.0-windows-x64.zip`. The bundled uBlock XPI is hash-pinned; matching upstream source is included in `third-party-source/`. Own source, icon and full history remain in this repository.
+Current package: `dist/Minefox-0.17.0-windows-x64.zip`. The bundled uBlock XPI is hash-pinned; matching upstream source is included in `third-party-source/`. Own source, icon and full history remain in this repository.
 
 A Gecko browser for Windows with Firefox WebExtensions, Qwant search, an English interface and its own fox-and-mining-helmet identity.
 
@@ -45,7 +49,7 @@ Extensions, passkeys, Local Storage and IndexedDB are not imported. Some sites r
 cargo test --locked --workspace
 cargo clippy --locked -p minefox --all-targets -- -D warnings
 python -m unittest discover -s gecko/scripts -p 'test_*.py' -v
-.\scripts\verify-gecko.ps1 -OutputDirectory qa-artifacts/minefox-0.16
+.\scripts\verify-gecko.ps1 -OutputDirectory qa-artifacts/minefox-0.17
 cargo audit
 .\scripts\package.ps1
 ~~~
