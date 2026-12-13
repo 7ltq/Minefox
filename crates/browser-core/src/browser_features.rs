@@ -1,12 +1,19 @@
-use url::Url;
 use crate::BrowserState;
+use url::Url;
 
 const MAX_LINKS: usize = 128;
 const MAX_CLOSED: usize = 16;
 
 pub fn wheel_lines(x: f32, y: f32, speed: f32) -> (f64, f64) {
-    let speed = if speed.is_finite() { speed.clamp(0.5, 3.0) } else { 1.0 };
-    (f64::from(x) * 76.0 * f64::from(speed), f64::from(y) * 76.0 * f64::from(speed))
+    let speed = if speed.is_finite() {
+        speed.clamp(0.5, 3.0)
+    } else {
+        1.0
+    };
+    (
+        f64::from(x) * 76.0 * f64::from(speed),
+        f64::from(y) * 76.0 * f64::from(speed),
+    )
 }
 
 #[derive(Default)]
@@ -18,43 +25,81 @@ pub struct SessionLinks {
 }
 
 impl SessionLinks {
-    pub fn history(&self) -> &[Url] { &self.history }
-    pub fn bookmarks(&self) -> &[Url] { &self.bookmarks }
-
-    pub fn record_visit(&mut self, url: Url) {
-        if BrowserState::validate_web_url(&url).is_err() || self.last_visit.as_ref() == Some(&url) { return; }
-        self.last_visit = Some(url.clone());
-        self.history.retain(|entry| entry != &url);
-        self.history.push(url);
-        if self.history.len() > MAX_LINKS { self.history.remove(0); }
+    pub fn history(&self) -> &[Url] {
+        &self.history
+    }
+    pub fn bookmarks(&self) -> &[Url] {
+        &self.bookmarks
     }
 
-    pub fn toggle_bookmark(&mut self, url: Url) {
-        if BrowserState::validate_web_url(&url).is_err() { return; }
-        if self.bookmarks.contains(&url) { self.remove_bookmark(&url); }
-        else {
-            self.bookmarks.push(url);
-            if self.bookmarks.len() > MAX_LINKS { self.bookmarks.remove(0); }
+    pub fn restore_bookmarks(&mut self, bookmarks: &[Url]) {
+        self.bookmarks.clear();
+        for url in bookmarks {
+            if BrowserState::validate_web_url(url).is_ok() && !self.bookmarks.contains(url) {
+                self.bookmarks.push(url.clone());
+                if self.bookmarks.len() == MAX_LINKS {
+                    break;
+                }
+            }
         }
     }
 
-    pub fn remove_bookmark(&mut self, url: &Url) { self.bookmarks.retain(|entry| entry != url); }
-    pub fn clear_history(&mut self) { self.history.clear(); self.closed.clear(); }
-
-    pub fn record_closed(&mut self, url: Url) {
-        if BrowserState::validate_web_url(&url).is_err() { return; }
-        self.closed.push(url);
-        if self.closed.len() > MAX_CLOSED { self.closed.remove(0); }
+    pub fn record_visit(&mut self, url: Url) {
+        if BrowserState::validate_web_url(&url).is_err() || self.last_visit.as_ref() == Some(&url) {
+            return;
+        }
+        self.last_visit = Some(url.clone());
+        self.history.retain(|entry| entry != &url);
+        self.history.push(url);
+        if self.history.len() > MAX_LINKS {
+            self.history.remove(0);
+        }
     }
 
-    pub fn reopen(&mut self) -> Option<Url> { self.closed.pop() }
+    pub fn toggle_bookmark(&mut self, url: Url) {
+        if BrowserState::validate_web_url(&url).is_err() {
+            return;
+        }
+        if self.bookmarks.contains(&url) {
+            self.remove_bookmark(&url);
+        } else {
+            self.bookmarks.push(url);
+            if self.bookmarks.len() > MAX_LINKS {
+                self.bookmarks.remove(0);
+            }
+        }
+    }
+
+    pub fn remove_bookmark(&mut self, url: &Url) {
+        self.bookmarks.retain(|entry| entry != url);
+    }
+    pub fn clear_history(&mut self) {
+        self.history.clear();
+        self.closed.clear();
+    }
+
+    pub fn record_closed(&mut self, url: Url) {
+        if BrowserState::validate_web_url(&url).is_err() {
+            return;
+        }
+        self.closed.push(url);
+        if self.closed.len() > MAX_CLOSED {
+            self.closed.remove(0);
+        }
+    }
+
+    pub fn reopen(&mut self) -> Option<Url> {
+        self.closed.pop()
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn url(index: usize) -> Url { Url::parse(&format!("https://example.com/{index}")).unwrap() }
+    fn url(index: usize) -> Url {
+        Url::parse(&format!("https://example.com/{index}")).unwrap()
+    }
 
     #[test]
     fn wheel_scale_preserves_direction_and_fraction() {
@@ -66,7 +111,9 @@ mod tests {
     #[test]
     fn history_is_bounded_and_deduplicated() {
         let mut links = SessionLinks::default();
-        for i in 0..200 { links.record_visit(url(i)); }
+        for i in 0..200 {
+            links.record_visit(url(i));
+        }
         assert_eq!(links.history().len(), 128);
         links.record_visit(url(199));
         assert_eq!(links.history().len(), 128);

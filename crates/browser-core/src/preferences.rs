@@ -1,7 +1,8 @@
 use crate::BrowserState;
+use serde::{Deserialize, Serialize};
 use url::Url;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum SearchProvider {
     #[default]
     DuckDuckGo,
@@ -32,7 +33,7 @@ impl SearchProvider {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Appearance {
     Light,
     Dark,
@@ -40,12 +41,14 @@ pub enum Appearance {
     System,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Shortcut {
     pub label: String,
     pub url: Url,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct BrowserPreferences {
     pub search: SearchProvider,
     pub appearance: Appearance,
@@ -61,7 +64,11 @@ impl Default for BrowserPreferences {
             max_tabs: 32,
             shortcuts: Vec::new(),
         };
-        for (name, url) in [("DuckDuckGo", "https://duckduckgo.com/"), ("Wikipedia", "https://www.wikipedia.org/"), ("GitHub", "https://github.com/")] {
+        for (name, url) in [
+            ("DuckDuckGo", "https://duckduckgo.com/"),
+            ("Wikipedia", "https://www.wikipedia.org/"),
+            ("GitHub", "https://github.com/"),
+        ] {
             let _ = settings.add_shortcut(name, url);
         }
         settings
@@ -70,15 +77,22 @@ impl Default for BrowserPreferences {
 
 impl BrowserPreferences {
     pub fn add_shortcut(&mut self, label: &str, address: &str) -> Result<(), &'static str> {
-        if self.shortcuts.len() >= 12 { return Err("Maximum of 12 shortcuts"); }
+        if self.shortcuts.len() >= 12 {
+            return Err("Maximum of 12 shortcuts");
+        }
         let label = label.trim();
         if label.is_empty() || label.chars().count() > 40 || label.chars().any(char::is_control) {
             return Err("Enter a name of 1–40 characters");
         }
         let url = Url::parse(address.trim()).map_err(|_| "Enter a full HTTPS address")?;
         BrowserState::validate_web_url(&url)?;
-        if self.shortcuts.iter().any(|shortcut| shortcut.url == url) { return Err("Shortcut already exists"); }
-        self.shortcuts.push(Shortcut { label: label.to_owned(), url });
+        if self.shortcuts.iter().any(|shortcut| shortcut.url == url) {
+            return Err("Shortcut already exists");
+        }
+        self.shortcuts.push(Shortcut {
+            label: label.to_owned(),
+            url,
+        });
         Ok(())
     }
 }
@@ -92,7 +106,12 @@ mod tests {
         let u = BrowserState::parse_address_with("a & b", SearchProvider::Brave).unwrap();
         assert_eq!(u.host_str(), Some("search.brave.com"));
         assert_eq!(u.query_pairs().find(|(k, _)| k == "q").unwrap().1, "a & b");
-        assert_eq!(BrowserState::parse_address_with("https://example.com/", SearchProvider::Brave).unwrap().host_str(), Some("example.com"));
+        assert_eq!(
+            BrowserState::parse_address_with("https://example.com/", SearchProvider::Brave)
+                .unwrap()
+                .host_str(),
+            Some("example.com")
+        );
     }
 
     #[test]
@@ -101,7 +120,9 @@ mod tests {
         assert!(p.add_shortcut("Unsafe", "file:///secret").is_err());
         assert!(p.add_shortcut("Duplicate", "https://github.com/").is_err());
         assert!(p.add_shortcut("Example", "https://example.com/").is_ok());
-        for i in 0..20 { let _ = p.add_shortcut("Link", &format!("https://example.com/{i}")); }
+        for i in 0..20 {
+            let _ = p.add_shortcut("Link", &format!("https://example.com/{i}"));
+        }
         assert_eq!(p.shortcuts.len(), 12);
     }
 }

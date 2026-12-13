@@ -1,1 +1,34 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Lutra rendering fixture</title><style>body{font:16px system-ui;background:#161a22;color:#fff}main{margin:24px;padding:16px;border:2px solid #8ac;border-radius:12px;min-height:180vh}button{padding:10px}</style></head><body><main><h1>Servo rendering check</h1><p>This fixture is provided by Lutra without network access.</p><label>Input <input type="text"></label><button>Button</button><select><option>A</option><option>B</option></select><canvas width="160" height="60"></canvas><p>Scrollable content</p></main></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Lutra rendering fixture</title>
+  <style>
+    * { box-sizing: border-box }
+    body { margin: 0; font: 16px system-ui, sans-serif; background: #f0f3f8; color: #17243b }
+    main { max-width: 860px; margin: 32px auto; padding: 32px; border: 1px solid #bccde0; border-radius: 16px; background: white }
+    h1 { margin-top: 0 } h2 { font-size: 20px }
+    input, select, button { font: inherit; padding: 10px 12px; margin: 4px; border: 1px solid #91a7c3; border-radius: 6px }
+    button { background: #213e65; color: white; cursor: pointer }
+    a { color: #245c99; margin-right: 20px }
+    output { display: block; min-height: 48px; margin: 16px 0; padding: 12px; background: #e6f4ea; border-radius: 6px }
+    .spacer { height: 900px; background: linear-gradient(white, #e4edf7); border-radius: 8px; padding: 20px; margin-top: 24px }
+  </style>
+</head>
+<body><main>
+  <h1>Servo rendering check</h1>
+  <p>This page is supplied locally by Lutra. No internet connection is used.</p>
+  <p id="path"></p>
+  <label for="entry">Test input</label><input id="entry" placeholder="Type a test message">
+  <button id="apply" onclick="document.getElementById('result').textContent = 'Input received: ' + document.getElementById('entry').value">Apply</button>
+  <output id="result">Ready for input.</output>
+  <h2>Page controls</h2>
+  <label for="choice">Select</label><select id="choice" onchange="document.getElementById('result').textContent = 'Selected: ' + this.value"><option>Option A</option><option>Option B</option></select>
+  <button onclick="alert('Lutra dialog works')">Show dialog</button>
+  <button onclick="window.open('/popup', '_blank')">Open another tab</button>
+  <p><a id="next" href="/second">Second page</a><a href="/">First page</a><a href="http://insecure.invalid/">Blocked HTTP link</a></p>
+  <p>Resize the browser, change zoom, switch tabs and return. Your input should remain.</p>
+  <div class="spacer">Scroll down to the end of the page.</div>
+  <h2 id="end">End of scroll test</h2>
+</main><script>document.getElementById('path').textContent = 'Current path: ' + location.pathname;</script></body>
+</html>

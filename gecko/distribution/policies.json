@@ -1,0 +1,44 @@
+{
+  "policies": {
+    "DisableTelemetry": true,
+    "DisableFirefoxStudies": true,
+    "DontCheckDefaultBrowser": true,
+    "OverrideFirstRunPage": "",
+    "OverridePostUpdatePage": "",
+    "RequestedLocales": [
+      "en-US"
+    ],
+    "SearchSuggestEnabled": false,
+    "FirefoxSuggest": {
+      "WebSuggestions": false,
+      "SponsoredSuggestions": false,
+      "OnlineEnabled": false,
+      "Locked": false
+    },
+    "NetworkPrediction": false,
+    "HttpsOnlyMode": "enabled",
+    "SearchEngines": {
+      "Add": [
+        {
+          "Name": "Qwant",
+          "URLTemplate": "https://www.qwant.com/?q={searchTerms}&t=web",
+          "Method": "GET",
+          "Alias": "@qwant",
+          "Description": "Qwant search"
+        }
+      ],
+      "Default": "Qwant",
+      "DefaultPrivate": "Qwant"
+    },
+    "UserMessaging": {
+      "WhatsNew": false,
+      "ExtensionRecommendations": false,
+      "FeatureRecommendations": false,
+      "UrlbarInterventions": false,
+      "SkipOnboarding": true,
+      "MoreFromMozilla": false,
+      "FirefoxLabs": false,
+      "Locked": false
+    }
+  }
+}

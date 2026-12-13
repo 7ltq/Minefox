@@ -1,0 +1,75 @@
+/* Minefox browser chrome. Native controls, extension buttons and focus remain. */
+:root[minefox]:not([remotecontrol]) #navigator-toolbox,
+:root[minefox]:not([remotecontrol]) #TabsToolbar { background: #18191d !important; color: #e9edf5 !important; }
+:root[minefox]:not([remotecontrol]) #nav-bar { background: #20232a !important; color: #e9edf5 !important; }
+:root[minefox]:not([remotecontrol]) .tab-background[selected] { background: #29394e !important; }
+:root[minefox]:not([remotecontrol]) #urlbar-background { background: #111318 !important; border-color: #343c4a !important; }
+#minefox-settings { width: min(840px,calc(100vw - 48px)); max-height: calc(100vh - 60px); overflow: auto; padding: 24px; border: 1px solid #3b4658; border-radius: 16px; background: #191c23; color: #e9edf5; font: 14px system-ui; box-shadow: 0 20px 80px #0008; }
+#minefox-settings::backdrop { background: #0008; }
+#minefox-settings header { display:flex; align-items:center; justify-content:space-between; margin-bottom:22px; }
+#minefox-settings h1 { font-size:24px; margin:0; } #minefox-settings h2 { font-size:20px; margin:0 0 20px; }
+#minefox-settings nav { display:flex; gap:10px; padding-bottom:18px; border-bottom:1px solid #323a47; margin-bottom:22px; }
+#minefox-settings label { display:flex; align-items:center; gap:10px; margin-top:20px; }
+#minefox-settings input { accent-color:#8aafde; width:17px; height:17px; }
+#minefox-settings p { color:#b0bbcc; line-height:1.55; font-size:13px; }
+#minefox-settings button { font:inherit; border:1px solid #39465b; border-radius:7px; background:#283347; color:#e9edf5; padding:9px 13px; margin:4px 8px 4px 0; cursor:pointer; }
+#minefox-settings button:hover { background:#344763; }
+#minefox-settings footer { margin-top:22px; border-top:1px solid #323a47; padding-top:16px; }
+#minefox-settings :focus-visible { outline:2px solid #8aafde; outline-offset:3px; }
+#minefox-button .toolbarbutton-icon { width: 20px; height: 20px; padding: 0; }
+#minefox-panel { position: fixed; left: auto; bottom: auto; margin: 0; padding: 0; width: min(340px, calc(100vw - 24px)); max-height: calc(100vh - 110px); overflow: auto; border: 1px solid var(--arrowpanel-border-color, #343740); border-radius: 12px; background: var(--arrowpanel-background, #20232b); color: var(--arrowpanel-color, #e9edf5); box-shadow: 0 10px 40px #0006; font: 13px system-ui; }
+#minefox-panel-body { display: grid; padding: 18px; gap: 12px; }
+#minefox-panel-body button { margin: 0; padding: 9px 10px; text-align: left; border: 0; border-radius: 7px; color: inherit; background: #ffffff09; font: inherit; cursor: pointer; }
+#minefox-panel-body button:hover { background: #ffffff15; }
+#minefox-panel-body label { display: flex; align-items: center; gap: 9px; }
+#minefox-panel-body input { width: 16px; height: 16px; margin: 0; flex: none; accent-color: #93b4e7; }
+#minefox-panel-body p { margin: 0; font-size: 12px; line-height: 1.5; color: #b6bece; }
+#minefox-panel-body .minefox-panel-title { font-size: 18px; font-weight: 600; margin: 0 0 3px; }
+#minefox-panel-body hr { width: 100%; margin: 0; border: 0; border-top: 1px solid #ffffff15; }
+#minefox-panel-body :focus-visible { outline: 2px solid #93b4e7; outline-offset: 3px; }
+@media (forced-colors: active) { #minefox-panel { border-color: CanvasText; } #minefox-panel-body button { border: 1px solid ButtonText; } }
+:root[minefox] .tabbrowser-tab[discarded] { opacity: .65; }
+/* Built-in themes use Firefox's static palette instead of WebExtension colors.
+   Scope this palette to our selected default; custom themes keep their colors. */
+:root[minefox][theme-effective-id="firefox-compact-dark@mozilla.org"] {
+  --toolbox-bgcolor: #18191d;
+  --toolbox-textcolor: #abb3c2;
+  --toolbar-bgcolor: #1e2026;
+  --toolbar-color: #e9edf5;
+  --toolbar-field-background-color: #111318;
+  --toolbar-field-color: #e9edf5;
+  --toolbar-field-border-color: #30343e;
+  --toolbar-field-focus-background-color: #14171d;
+  --toolbar-field-focus-color: #edf2fb;
+  --toolbar-field-focus-border-color: #93b4e7;
+  --tab-selected-bgcolor: #2d3f57;
+  --tab-selected-textcolor: #edf2fb;
+  --arrowpanel-background: #20232b;
+  --arrowpanel-color: #e9edf5;
+  --arrowpanel-border-color: #30343e;
+  --sidebar-background-color: #1b1d23;
+  --sidebar-text-color: #e0e6f0;
+}
+:root[minefox] {
+  --toolbarbutton-border-radius: 7px;
+  --arrowpanel-border-radius: 12px;
+  --tab-border-radius: 8px;
+}
+:root[minefox] #nav-bar {
+  padding-block: 4px;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 8%, transparent);
+}
+:root[minefox] #urlbar-background,
+:root[minefox] #searchbar {
+  border-radius: 10px;
+}
+:root[minefox] .tab-background[selected] {
+  box-shadow: 0 1px 5px #0002;
+}
+:root[minefox] .urlbarView,
+:root[minefox] panelview {
+  border-radius: 12px;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[minefox] .tab-background { transition: none; }
+}

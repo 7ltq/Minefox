@@ -5,6 +5,7 @@ pub mod browser_features;
 pub mod preferences;
 pub mod network_policy;
 pub mod session;
+pub mod profile;
 
 #[derive(Clone, Debug)]
 pub struct Tab {
@@ -65,19 +66,25 @@ impl BrowserState {
         let direct = value.get(..8).is_some_and(|prefix| prefix.eq_ignore_ascii_case("https://"))
             || value.get(..7).is_some_and(|prefix| prefix.eq_ignore_ascii_case("http://"));
         let authority = value.split(['/', '?', '#']).next().unwrap_or_default();
+        // A colon in a natural-language query is not necessarily a URL scheme.
+        if !direct && value.contains(char::is_whitespace)
+            && !["javascript:", "data:", "file:", "vbscript:", "mailto:"]
+                .iter().any(|scheme| value.to_ascii_lowercase().starts_with(scheme)) {
+            return provider.search(value);
+        }
         let host_port = authority.rsplit_once(':').is_some_and(|(host, port)| {
             !host.is_empty() && !port.is_empty() && port.bytes().all(|b| b.is_ascii_digit())
-                && (host == "localhost" || host.contains('.'))
+                && (host == "localhost" || host.contains('.') || (host.starts_with('[') && host.ends_with(']')))
         });
         let looks_like_host = !value.contains(char::is_whitespace)
-            && (authority.contains('.') || authority == "localhost" || host_port);
+            && (authority.contains('.') || authority == "localhost" || host_port || (authority.starts_with('[') && authority.ends_with(']')));
 
         if value.starts_with("//") || value.contains('\\') {
             return Err("Invalid address");
         }
         let candidate = if direct {
             value.to_owned()
-        } else if value.contains("://") || (authority.contains(':') && !host_port) {
+        } else if value.contains("://") || (authority.contains(':') && !host_port && !authority.starts_with('[')) {
             return Err("Only HTTPS websites are supported");
         } else if looks_like_host {
             format!("https://{value}")
@@ -91,6 +98,7 @@ impl BrowserState {
     }
 
     pub fn validate_web_url(url: &Url) -> Result<(), &'static str> {
+        if url.as_str().len() > 8192 { return Err("Address is too long"); }
         if url.scheme() != "https" || url.host_str().is_none() {
             return Err("Only HTTPS websites are supported");
         }
@@ -231,5 +239,24 @@ mod tests {
     #[test]
     fn rejects_overlong_raw_input() {
         assert!(BrowserState::parse_address(&format!("{}example.com", " ".repeat(8192))).is_err());
+    }
+
+    #[test]
+    fn search_queries_can_contain_punctuation_and_urls() {
+        for input in ["rust: ownership", "site:servo.org browser", "find https://example.com", "Servo 0.7 release"] {
+            let url = BrowserState::parse_address(input).unwrap();
+            assert_eq!(url.host_str(), Some("duckduckgo.com"));
+            assert_eq!(url.query_pairs().find(|(key, _)| key == "q").unwrap().1, input);
+        }
+        assert!(BrowserState::parse_address("javascript: alert(1)").is_err());
+    }
+
+    #[test]
+    fn ipv6_addresses_are_navigation_targets() {
+        for input in ["[::1]", "[::1]:8443/path", "https://[2001:db8::1]/"] {
+            let url = BrowserState::parse_address(input).unwrap();
+            assert_eq!(url.scheme(), "https");
+            assert!(url.host().unwrap().to_string().contains(':'));
+        }
     }
 }

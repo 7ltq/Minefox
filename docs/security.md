@@ -26,4 +26,8 @@ Report the revision and the exact steps to reproduce a problem. Do not include p
 
 Temporary storage is not secure deletion. A crash, operating-system caches, a page file or other components can leave data behind. This configuration does not isolate websites from one another during a session. The preferences are set through the pinned Servo API; their effects require runtime verification.
 
+Version 0.11 deliberately persists browser settings, shortcuts, custom domain rules and explicitly saved bookmarks in a separate JSON profile. It does not serialize history, visited tabs, cookies or form contents into that profile. `--temporary` disables profile reads and writes. Invalid or newer profile files are reported and not overwritten. Writes replace the JSON file atomically. A saved bookmark is a persistent record of the URL the user chose to keep.
+
+Auxiliary-window requests are bounded and presented as an explicit “Open tab” action. Device permission requests remain denied. `about:blank` is permitted for auxiliary view initialization; HTTPS navigation checks still apply to website destinations.
+
 The Windows build runs `servo-preview.exe --check-config`. This verifies the requested engine settings and the removal of an empty temporary session directory. It does not initialize Servo, verify browser behavior, or establish that all browser data is removed.

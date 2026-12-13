@@ -8,7 +8,11 @@ pub struct NativeTabs<T> {
 
 impl<T> Default for NativeTabs<T> {
     fn default() -> Self {
-        Self { slots: vec![None], active: 0, pinned: vec![false] }
+        Self {
+            slots: vec![None],
+            active: 0,
+            pinned: vec![false],
+        }
     }
 }
 
@@ -34,6 +38,10 @@ impl<T> NativeTabs<T> {
         Ok(())
     }
 
+    pub fn clear_active(&mut self) {
+        self.slots[self.active] = None;
+    }
+
     pub fn open(&mut self) -> bool {
         if self.slots.len() >= MAX_TABS {
             return false;
@@ -57,21 +65,30 @@ impl<T> NativeTabs<T> {
     }
 
     pub fn toggle_pin(&mut self, index: usize) -> bool {
-        let Some(pin) = self.pinned.get_mut(index) else { return false };
+        let Some(pin) = self.pinned.get_mut(index) else {
+            return false;
+        };
         *pin = !*pin;
         true
     }
 
     pub fn move_tab(&mut self, from: usize, to: usize) -> bool {
-        if from >= self.slots.len() || to >= self.slots.len() || from == to { return false; }
+        if from >= self.slots.len() || to >= self.slots.len() || from == to {
+            return false;
+        }
         let slot = self.slots.remove(from);
         let pin = self.pinned.remove(from);
         self.slots.insert(to, slot);
         self.pinned.insert(to, pin);
-        self.active = if self.active == from { to }
-            else if from < self.active && self.active <= to { self.active - 1 }
-            else if to <= self.active && self.active < from { self.active + 1 }
-            else { self.active };
+        self.active = if self.active == from {
+            to
+        } else if from < self.active && self.active <= to {
+            self.active - 1
+        } else if to <= self.active && self.active < from {
+            self.active + 1
+        } else {
+            self.active
+        };
         true
     }
 
@@ -148,6 +165,17 @@ mod tests {
         assert_eq!(tabs.slots().len(), 1);
         assert_eq!(tabs.active_index(), 0);
         assert!(tabs.active().is_none());
+    }
+
+    #[test]
+    fn returning_home_releases_the_page_without_creating_a_tab() {
+        let mut tabs = NativeTabs::default();
+        tabs.insert_active(7).unwrap();
+        tabs.toggle_pin(0);
+        tabs.clear_active();
+        assert_eq!(tabs.slots().len(), 1);
+        assert!(tabs.active().is_none());
+        assert!(tabs.is_pinned(0));
     }
 
     #[test]

@@ -75,7 +75,7 @@ impl BrowserApp {
 
     fn open_preview(&mut self, url: &str) -> Result<(), String> {
         let Some(id) = self.browser.active_id() else { return Err("No active tab".into()); };
-        if self.preview_executable.as_ref().map_or(true, |p| !p.is_file()) {
+        if self.preview_executable.as_ref().is_none_or(|p| !p.is_file()) {
             self.preview_executable = find_preview();
         }
         let Some(executable) = self.preview_executable.clone() else {

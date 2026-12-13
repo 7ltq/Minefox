@@ -1,0 +1,31 @@
+Minefox Gecko development build 0.15.0
+
+Independent derivative; not an official Mozilla or Waterfox product.
+
+Gecko/Firefox engine DLLs and helper binaries are supplied by Mozilla and
+remain unchanged. Original Mozilla licenses and notices remain in runtime/.
+Pinned source:
+https://archive.mozilla.org/pub/firefox/releases/162.0/source/firefox-162.0.source.tar.xz
+Revision: 5edea51bc9616b29e820e8c724a5b003c1db90c1
+Mozilla Public License 2.0: https://www.mozilla.org/MPL/2.0/
+
+MinefoxRuntime.exe derives from Mozilla's native launcher. Its Windows icon
+groups and version metadata have Minefox branding. All non-resource sections
+and the entry point are verified against upstream. Its stale certificate table
+is removed before changes: this derivative is unsigned, NOT Mozilla-signed.
+runtime/minefox/runtime.json records original/modified and section hashes.
+
+Source, branding and build scripts are under source/gecko/ and
+source/crates/minefox/. Exact modified Mozilla resources are under
+source/modified-mozilla/. Mozilla license headers are preserved; modified
+Mozilla frontend modules retain MPL-2.0. Own Rust components declare their
+license in Cargo.toml. THIRD-PARTY-RUST.txt contains dependency license texts.
+
+Firefox's target application ID is retained for WebExtension compatibility.
+Minefox application data supplies its name, profile and remoting identity.
+This package does not claim an independent full Gecko source build.
+
+uBlock Origin 1.77.4, Raymond Hill and contributors, GPL-3.0-only.
+Unmodified Mozilla-signed XPI pinned in source/gecko/ublock.lock.json.
+Corresponding upstream source archive and license are included under
+third-party-source/. Source: https://github.com/gorhill/uBlock

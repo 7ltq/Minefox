@@ -1,3 +1,15 @@
 /target/
 /crates/servo-integration/target/
 *.pdb
+/.tools/
+/dist/
+/startup-logs/
+/qa-artifacts/
+/*.zip
+/*.log
+__pycache__/
+*.pyc
+minefox-cookies*.json
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm

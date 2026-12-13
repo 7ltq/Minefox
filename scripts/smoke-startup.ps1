@@ -16,7 +16,7 @@ foreach ($check in @(
 )) {
     $stdout = Join-Path $logs "$($check.Name)-stdout.txt"
     $stderr = Join-Path $logs "$($check.Name)-stderr.txt"
-    $process = Start-Process -FilePath $exe -ArgumentList $check.Argument -WorkingDirectory (Split-Path $exe) -RedirectStandardOutput $stdout -RedirectStandardError $stderr -PassThru
+    $process = Start-Process -FilePath $exe -ArgumentList $check.Argument -WorkingDirectory (Split-Path $exe) -WindowStyle Hidden -RedirectStandardOutput $stdout -RedirectStandardError $stderr -PassThru
     try {
         if (-not $process.WaitForExit(60000)) {
             Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue
