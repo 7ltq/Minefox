@@ -1,0 +1,41 @@
+Lutra 0.11.0 - Windows x64
+
+STARTEN
+Den ganzen ZIP-Ordner entpacken und Lutra.exe starten.
+Lutra.exe, libEGL.dll und libGLESv2.dll muessen zusammenbleiben.
+
+BEDIENUNG
+Ctrl+L / F6         Adresse markieren
+Ctrl+T             Neuer Tab
+Ctrl+W             Tab schliessen
+Ctrl+Shift+T       Geschlossenen Tab wieder oeffnen
+Ctrl+Tab           Naechster Tab
+Ctrl+1 bis Ctrl+9  Tab auswaehlen (9 = letzter)
+Alt+Links/Rechts   Zurueck / Vor
+Ctrl+R / F5        Neu laden
+Ctrl+D             Lesezeichen speichern / entfernen
+Ctrl+B             Lesezeichen anzeigen
+Ctrl+H             Sitzungsverlauf anzeigen
+Ctrl+Plus/Minus/0  Zoom / Zoom zuruecksetzen
+F11                Vollbild an / aus
+
+Im Menue oben rechts findest du Einstellungen.
+Tab-Rechtsklick: anheften, duplizieren, verschieben, schliessen.
+
+DATEN
+Einstellungen und absichtlich gespeicherte Lesezeichen bleiben lokal in
+%LOCALAPPDATA%\Lutra\profile.json erhalten. Es gibt keine Cloud-Synchronisation.
+Verlauf, Cookies und offene Seiten werden nicht ins Lutra-Profil gespeichert.
+Der Engine-Datenordner ist temporaer und wird beim normalen Beenden entfernt.
+Nach einem Absturz koennen Reste bleiben. Das ist keine sichere Loeschung.
+Lutra.exe --temporary ignoriert das gespeicherte Profil und speichert nichts darin.
+
+STATUS
+Lutra ist ein eigenstaendiger Rust-/Servo-Browser in Entwicklung.
+Servo ist noch nicht mit allen Websites kompatibel. Video, Downloads,
+Erweiterungen, DRM und Passwortverwaltung sind nicht vollstaendig unterstuetzt.
+Keine Anonymitaets-, Sandbox- oder Sicherheitsgarantie. Fuer sensible Konten
+weiterhin einen etablierten und aktuell gehaltenen Browser verwenden.
+
+PROBLEME BEIM START
+start-lutra-diagnostic.bat starten. Das lokale Log vor dem Teilen pruefen.

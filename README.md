@@ -1,93 +1,53 @@
-<p align="center">
-  <img src="assets/lutra.png" width="96" height="96" alt="Lutra">
-</p>
+# Minefox
 
-<h1 align="center">Lutra</h1>
+<img src="assets/minefox-master.png" width="96" alt="Minefox fox with mining helmet">
 
-<p align="center">
-  <strong>A browser should work for you.</strong><br>
-  An independent web browser built with Rust and Servo.
-</p>
+## Version 0.15
 
-<p align="center">
-  <a href="https://github.com/7ltq/Lutra/actions/workflows/windows.yml"><img alt="Windows build" src="https://github.com/7ltq/Lutra/actions/workflows/windows.yml/badge.svg?branch=main"></a>
-  <a href="https://github.com/7ltq/Lutra/actions/workflows/servo-windows.yml"><img alt="Experimental Servo build" src="https://github.com/7ltq/Lutra/actions/workflows/servo-windows.yml/badge.svg?branch=development%2Fprivate-session"></a>
-</p>
+Own English settings with Privacy, Performance and Network sections. Signed uBlock Origin is installed by default and remains user-disableable. Cookie deletion and JSON export, cookie rejection, opt-in cleanup on close, JavaScript blocking, fingerprinting resistance, letterboxing and WebRTC controls are available. Cookie exports contain session secrets: never share or commit them. Mullvad connection checking opens the official check site; Minefox does not control the VPN or provide Tor routing.
 
-<p align="center">
-  <a href="#why-lutra">Why Lutra?</a> &nbsp;·&nbsp;
-  <a href="#where-we-are">Development</a> &nbsp;·&nbsp;
-  <a href="#building-lutra">Build</a> &nbsp;·&nbsp;
-  <a href="https://github.com/7ltq/Lutra/issues">Report a problem</a>
-</p>
+Idle process prelaunch is disabled while active site isolation and sandboxing remain enabled. The native toolbar uses Minefox charcoal/blue colors in normal browsing. Automation retains its visible warning colors.
 
----
+Current package: `dist/Minefox-0.15.0-windows-x64.zip`. The bundled uBlock XPI is hash-pinned; matching upstream source is included in `third-party-source/`. Own source, icon and full history remain in this repository. Historical 0.14 measurements below are not 0.15 benchmark claims.
 
-## Why Lutra?
+A Gecko browser for Windows with Firefox WebExtensions, Qwant search, an English interface and its own fox-and-mining-helmet identity.
 
-A web browser should not become another source of unnecessary data collection. Nor should it consume more of your computer's resources than it needs.
+Extract the full package and start **Minefox.exe**. Keep the runtime folder next to it. Version 0.14 is packaged as `dist/Minefox-0.15.0-windows-x64.zip`.
 
-Lutra is an attempt to build a browser around those ideas. We are starting with Rust, the Servo web engine and Windows.
+The fox button opens Minefox controls: pause background tabs, enable automatic memory saving, use compact spacing, open privacy settings, import Waterfox data or check security releases. A tab's context menu includes **Keep this tab awake**. `Create-shortcut.bat` creates an own Start menu entry with the correct icon and Windows AppUserModelID. Use this entry when pinning Minefox.
 
-### Privacy without promises we cannot keep
+## Current features
 
-Our aim is to reduce what the browser exposes and retains. Lutra does not contain a first-party telemetry service. This does not prevent websites, the engine or other software from communicating over the network.
+- Qwant is the normal/private default search; all browser UI is English.
+- Own native executable name, Windows product metadata, application icon groups and taskbar identity.
+- Background tabs can pause after five idle minutes or on request. Active/pinned tabs, media/calls, active downloads, private tabs, filled forms and explicit keep-awake markers are protected.
+- No spare preallocated content processes, on-demand session restoration, disabled browser ML features and preserved Mozilla startup archive optimization.
+- Strict tracking protection, partitioned third-party cookies, fingerprinting protection, HTTPS-Only and Global Privacy Control. Suggestions, speculative connections, selected telemetry, studies and recommendations are off.
+- Site isolation, sandboxing, Safe Browsing, TLS checks and extension signatures stay enabled.
+- Updated the importer's SQLite dependency after a RustSec advisory.
 
-Lutra does not hide your IP address. It is not an anonymity tool.
+[Validation](gecko/VALIDATION.md) and [performance measurements](gecko/PERFORMANCE.md) describe results and limits. These defaults do not guarantee anonymity or complete security.
 
-### Less work for your computer
+## Waterfox import
 
-A browser should leave resources available for the things you use your computer for. We are working on event-driven rendering, lazy tab allocation and a shared graphics context.
+Use `Import-Waterfox.bat` or `Minefox.exe --import-waterfox`. Cookies, bookmarks/history, form history, encrypted saved logins and compatible settings are copied into a separate new profile. Waterfox can remain open. The original and existing Minefox profiles are preserved.
 
-We have not established the memory or CPU consumption of the complete browser. We intend to publish measurements, not estimates.
+Extensions, passkeys, Local Storage and IndexedDB are not imported. Some sites require a fresh sign-in. A configured Primary Password remains necessary.
 
-## Where we are
+## Development
 
-> [!IMPORTANT]
-> Lutra is in development. The Windows interface has been built and tested in CI. The native Servo browser has not yet been verified. Do not use Lutra for sensitive browsing.
+~~~powershell
+.\scripts\build-gecko.ps1
+cargo test --locked --workspace
+cargo clippy --locked -p minefox --all-targets -- -D warnings
+python -m unittest discover -s gecko/scripts -p 'test_*.py' -v
+.\scripts\verify-gecko.ps1 -OutputDirectory qa-artifacts/minefox-0.14
+cargo audit
+.\scripts\package.ps1
+~~~
 
-| Work | State |
-| :--- | :--- |
-| Windows interface and Rust unit tests | Verified in CI |
-| Native page rendering | Awaiting engine build and runtime verification |
-| Native tabs and local new-tab page | In development |
-| Temporary session storage and restricted engine APIs | In development |
-| Site isolation and operating-system sandboxing | Not implemented |
-| Tracking protection and fingerprinting resistance | Not implemented |
-| Memory and CPU measurements | Not yet available |
+Requires Windows x64, Rust/MSVC, Python and 7-Zip. The build downloads and checks the [pinned Mozilla runtime](gecko/runtime.lock.json) without executing its installer. Tests use isolated profiles. The ZIP includes source and verified checksums.
 
-Changes to the native browser are reviewed separately from the default branch.
+This is a branded Firefox/Gecko 162.0 runtime derivative, not a complete native Gecko source build. Windows resources are modified; executable code sections and Gecko DLLs retain upstream bytes. The rebranded native executable is **unsigned**, not Mozilla-signed. An own signed security update channel is unfinished. The release checker reports newer Mozilla engine versions; it does not install an update. [Architecture](gecko/README.md).
 
-- [Native tabs](https://github.com/7ltq/Lutra/pull/1)
-- [Private sessions](https://github.com/7ltq/Lutra/pull/2)
-- [Build results](https://github.com/7ltq/Lutra/actions)
-
-## Building Lutra
-
-Windows is our first target. Install [Rust](https://rustup.rs/) and the Microsoft C++ build tools. For the native renderer, follow the [Servo build documentation](https://book.servo.org/).
-
-From the repository directory:
-
-```powershell
-.\build.bat
-```
-
-This builds the experimental interface on the default branch. To run its tests:
-
-```powershell
-.\test.bat
-```
-
-The native Servo renderer is developed on separate branches. Its build instructions and current limitations are documented there. A successful build is not a security audit or a test of page rendering.
-
-Read more about [measuring resource use](docs/performance.md).
-
-## Help improve Lutra
-
-If something does not work, [open an issue](https://github.com/7ltq/Lutra/issues/new). Include the revision, your operating system and the steps needed to reproduce the problem. Leave out credentials, private browsing history and personal files.
-
-Lutra is an independent project. It is not affiliated with Mullvad, the Tor Project or Servo.
-
-<p align="center">
-  <sub>Privacy is a goal. Evidence is how we measure progress.</sub>
-</p>
+The original Lutra/Servo prototype remains in `crates/servo-integration` with its [historical documentation](docs/servo-readme.md). Independent project; not an official Mozilla, Waterfox or Qwant product. [Notices](gecko/THIRD-PARTY-NOTICES.txt).

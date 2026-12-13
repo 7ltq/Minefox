@@ -1,0 +1,49 @@
+# Minefox 0.15 validation
+
+Validated 13 December 2026 on Windows x64. Sixteen Gecko integration checks pass, including the 0.14 checks below plus default signed uBlock Origin installation, own Settings controls, synthetic cookie JSON export, real cookie deletion and cleanup after a clean browser restart. The Settings screenshot was visually inspected. Cookie deletion was tested only in generated QA profiles; personal data was preserved. The native save picker itself was not automated; the same JSON-writing backend was exercised in a QA directory.
+
+Six resource/patcher tests, 47 Rust workspace tests and Clippy pass. RustSec reports zero known dependency vulnerabilities; the historical egui workspace retains an unmaintained-crate warning outside the shipped app graph. uBlock Origin 1.77.4 is signed, unmodified and pinned by SHA-256; matching GPL source is bundled. No signature enforcement is relaxed. Spare process prelaunch is disabled without reducing site isolation. A native memory-minimization pass runs once after startup when the memory saver is enabled and after successful tab pausing; it retains active page data.
+
+The modes are opt-in. Cleanup on close needs a clean exit and can be interrupted by a crash. JSON exports contain session secrets. Fingerprinting options do not reproduce the full Tor/Mullvad Browser defenses; the Mullvad link is a check website, not a VPN controller or kill switch. The native executable remains unsigned and an independent signed security updater remains unfinished.
+
+Current evidence: qa-artifacts/minefox-0.15/integration-report.json and its screenshot directory. Performance, including the uBlock startup cost, is recorded in PERFORMANCE.md. The following report is historical 0.14 evidence.
+
+# Minefox 0.14.0 validation
+
+Validated locally on Windows x64 on 13 December 2026, using pinned Firefox/Gecko 162.0 en-US and GeckoDriver 0.37.1.
+
+## Results
+
+- 47 Rust workspace tests passed, including eight launcher/import tests.
+- Clippy for Minefox and test targets passed with warnings treated as errors.
+- Six Python tests passed: native PE icon/version resources, preserved code sections and manifests, refusal to modify the original, real optimized Mozilla archives, lossless unchanged entries, idempotence, unknown structure rejection and JavaScript homepage/extension behavior.
+- Fourteen real headless Gecko integration tests passed in isolated profiles.
+- RustSec audit found zero known vulnerabilities after updating rusqlite to 0.44.0 / libsqlite3-sys to 0.41.0. Advisory RUSTSEC-2026-0459 affected the older bundled SQLite. One unmaintained ttf-parser warning remains in the historical egui workspace; this dependency is outside the shipped Minefox dependency graph.
+
+## Browser behavior
+
+The integration verifies own application identity, normal Firefox-compatible user agent without an extra Minefox token, sandbox/signature enforcement, Fission, English locale, own logos/title/theme, minimal new tab, favorites persistence/removal, address validation and narrow-window overflow.
+
+Qwant is the normal and private default. The native search submission is HTTPS with correctly encoded terms. Tracking/fingerprinting protection, cookie partitioning, GPC, HTTPS-Only and Safe Browsing are enabled; suggestions are off and one preallocated content process is configured.
+
+The real controls popover opens through a WebDriver mouse click. Its automatic-memory and compact-interface controls change preferences correctly. Its rendered screenshot was inspected. The on-demand security-release checker successfully reports the current Mozilla engine version.
+
+Memory saving pauses an eligible background tab. Selected/pinned tabs, a media marker, explicit keep-awake state and a real typed unsaved form remain loaded. An actual in-progress local download blocks pausing. The eligible tab resumes with its URL intact and the draft text is retained.
+
+A temporary WebExtension checks content/background messaging, storage and new-tab override/reset. Normally signed Mozilla Multi-Account Containers 8.4.1 remains active after a process restart. Add-on signatures remain enforced. Native bookmarks and a local download with checked bytes work.
+
+## Import
+
+A running fixture browser imports through the production launcher. Committed cookies, bookmarks and encrypted modern logins remain usable in the copied profile, while the source browser continues running. A separate older JSON/NSS fixture migrates and decrypts correctly. Tests use synthetic credentials only.
+
+The Rust WAL test keeps an uncommitted write transaction open: committed rows are copied and uncommitted rows are excluded. Existing destinations are refused. Personal profiles and QA add-ons are excluded from the ZIP.
+
+## Windows identity and limits
+
+All application icon groups, version metadata and unchanged non-resource native sections are checked against the actual upstream executable. A local Start menu link was created and read back with target Minefox.exe, its own icon and AppUserModelID Minefox.Desktop. Headless Gecko cannot demonstrate an existing physical taskbar pin or Windows' icon cache.
+
+The runtime executable's resources are changed and its old certificate removed; it is unsigned, not Mozilla-signed. Gecko DLLs retain upstream bytes. Full native source/release infrastructure and an independently signed security update channel remain open. The checker reports newer engine versions but installs nothing.
+
+These tests do not establish complete security, anonymity, all-site or all-extension compatibility, hardware performance or every personal login. The AMO interactive installation flow was not tested. Security/permission behavior inherited from Mozilla was not independently audited in full. GitHub Actions was prepared but not triggered.
+
+Raw evidence: qa-artifacts/minefox-0.14/integration-report.json, its referenced screenshot folder, cargo-audit.json and the performance reports. The red remote-control indication is native automation UI and is not suppressed.

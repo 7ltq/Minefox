@@ -1,0 +1,12 @@
+{
+  "geckodriver": {
+    "version": "0.37.1",
+    "url": "https://github.com/mozilla/geckodriver/releases/download/v0.37.1/geckodriver-v0.37.1-win64.zip",
+    "sha256": "dfed9315abe8d2fbc1b6161a2ee8002452e79cf05ee92fdc653a4e26bc35edd8"
+  },
+  "containers": {
+    "version": "8.4.1",
+    "url": "https://addons.mozilla.org/firefox/downloads/file/5272233/multi_account_containers-8.4.1.xpi",
+    "sha256": "095d9d470158c2c09638b460dee0fca4489b9e47f512ea168d9498f964c79b64"
+  }
+}

@@ -1,11 +1,9 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-cargo build --release --manifest-path crates/servo-integration/Cargo.toml --target-dir target --features servo-experimental --bin servo-preview
+powershell -NoProfile -File "scripts\build-gecko.ps1"
 if errorlevel 1 goto fail
-cargo build --release -p browser-ui
-if errorlevel 1 goto fail
-"target\release\browser-ui.exe"
+"dist\Minefox\Minefox.exe"
 exit /b %errorlevel%
 :fail
 echo Build failed. Review the compiler output above.
