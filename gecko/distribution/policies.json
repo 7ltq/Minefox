@@ -39,6 +39,7 @@
       "MoreFromMozilla": false,
       "FirefoxLabs": false,
       "Locked": false
-    }
+    },
+    "DisableLaunchOnLogin": true
   }
 }

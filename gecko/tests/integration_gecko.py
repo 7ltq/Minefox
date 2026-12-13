@@ -53,6 +53,7 @@ CHECK_NAMES = (
     "legacy_waterfox_encrypted_login_migration",
     "cookie_cleanup_on_close",
     "native_browser_import_assistant",
+    "automatic_login_launch_disabled",
 )
 
 
@@ -535,7 +536,7 @@ def main():
             require(action.scheme == "https" and action.hostname == "www.qwant.com", f"Unexpected search destination: {details['action']}")
             require((details.get("queryField") or {}).get("name") == "q", "Search form has no q query field")
             visible = driver.script("return {text:document.body.innerText, favorites:document.getElementById('favorites').hidden};")
-            require('MIDNIGHT' not in visible['text'] and 'Firefox Ãƒâ€šÃ‚Â· Gecko' not in visible['text'] and visible['favorites'], 'Default home is not minimal')
+            require('MIDNIGHT' not in visible['text'] and 'Firefox \u00b7 Gecko' not in visible['text'] and visible['favorites'], 'Default home is not minimal')
             driver.script("document.getElementById('customize').click(); document.getElementById('manage-favorites').click(); const f=document.getElementById('favorite-form'); f.elements.label.value='Local test'; f.elements.address.value=arguments[0]; f.requestSubmit();", fixture_url)
             require(driver.script("return document.querySelector('#favorites a')?.href;") == fixture_url, 'Favorite was not added')
             driver.navigate(driver.current_url())
@@ -886,6 +887,13 @@ def main():
             driver.screenshot(screenshots/'17-browser-import.png')
             return {'native_wizard_created':True,'personal_data_imported':False}
         check('native_browser_import_assistant',check_browser_import)
+        def check_no_autostart():
+            with driver.chrome():
+                values=driver.script("const done=arguments[arguments.length-1];const {LaunchOnLogin}=ChromeUtils.importESModule('resource://gre/modules/LaunchOnLogin.sys.mjs');LaunchOnLogin.enable().then(result=>done({allowed:Services.policies.isAllowed('launchOnLogin'),enabled:Services.prefs.getBoolPref('browser.startup.windowsLaunchOnLogin.enabled'),enableResult:result}));",asynchronous=True)
+            require(values=={'allowed':False,'enabled':False,'enableResult':False},f'Autostart can still be enabled: {values}')
+            return values
+        check('automatic_login_launch_disabled',check_no_autostart)
+
         report["status"] = "passed"
         exit_code = 0
     except Exception as error:

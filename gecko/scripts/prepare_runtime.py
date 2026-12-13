@@ -21,6 +21,62 @@ from brand_windows import brand
 ROOT = Path(__file__).resolve().parents[2]
 
 
+def prune_backups(output: Path, keep: int = 1, active: set[Path] | None = None) -> list[str]:
+    """Retain one rollback package; never follow links or remove profile data."""
+    import os
+    import re
+    import stat
+
+    def is_link(path: Path) -> bool:
+        return path.is_symlink() or bool(getattr(path.lstat(), 'st_file_attributes', 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT)
+    if active is None:
+        active = set()
+        if os.name == 'nt':
+            import ctypes
+            from ctypes import wintypes
+            kernel = ctypes.WinDLL('kernel32', use_last_error=True)
+            psapi = ctypes.WinDLL('psapi', use_last_error=True)
+            kernel.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+            kernel.OpenProcess.restype = wintypes.HANDLE
+            kernel.QueryFullProcessImageNameW.argtypes = [wintypes.HANDLE, wintypes.DWORD, wintypes.LPWSTR, ctypes.POINTER(wintypes.DWORD)]
+            kernel.CloseHandle.argtypes = [wintypes.HANDLE]
+            pids = (wintypes.DWORD * 8192)(); used = wintypes.DWORD()
+            if not psapi.EnumProcesses(pids, ctypes.sizeof(pids), ctypes.byref(used)):
+                return []
+            if used.value >= ctypes.sizeof(pids):
+                return []
+            for pid in pids[:used.value // ctypes.sizeof(wintypes.DWORD)]:
+                handle = kernel.OpenProcess(0x1000, False, pid)
+                if not handle: continue
+                try:
+                    buffer = ctypes.create_unicode_buffer(32768); size = wintypes.DWORD(len(buffer))
+                    if kernel.QueryFullProcessImageNameW(handle, 0, buffer, ctypes.byref(size)):
+                        active.add(Path(buffer.value).resolve())
+                finally: kernel.CloseHandle(handle)
+    base = output.resolve(strict=True)
+    candidates = []
+    for path in base.iterdir():
+        if not re.fullmatch(r'Minefox\.backup-\d{8}-\d{6}-[0-9a-f]{6}', path.name) or is_link(path): continue
+        if path.resolve().parent != base: continue
+        try:
+            if json.loads((path / 'minefox-package.json').read_text(encoding='utf-8')).get('application') != 'Minefox': continue
+        except (OSError, ValueError): continue
+        candidates.append(path)
+    removed = []
+    for path in sorted(candidates, reverse=True)[max(1, keep):]:
+        if any(exe.is_relative_to(path) for exe in active): continue
+        # A package should never contain a real browser profile. Fail closed.
+        try:
+            files = list(path.rglob('*'))
+            if any(is_link(p) or p.name in {'prefs.js','cookies.sqlite','places.sqlite','key4.db','logins.json'} for p in files): continue
+            shutil.rmtree(path)
+            removed.append(path.name)
+        except OSError:
+            # A locked backup stays available; a build must not force-close apps.
+            continue
+    return removed
+
+
 def sha256(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as stream:
@@ -142,7 +198,7 @@ def prepare(output: Path, launcher: Path) -> Path:
         icons.mkdir(parents=True, exist_ok=True)
         shutil.copy2(icon, icons / "main-window.ico")
     manifest = {
-        "application": "Minefox", "version": "0.18.0", "engine": "Gecko",
+        "application": "Minefox", "version": "0.18.1", "engine": "Gecko",
         "firefox_version": lock["version"], "locale": lock["locale"],
         "upstream_source_revision": lock["source_revision"], "upstream_installer_url": lock["installer_url"],
         "upstream_installer_sha256": lock["installer_sha256"],
@@ -187,6 +243,7 @@ def prepare(output: Path, launcher: Path) -> Path:
         if backup.resolve().parent != output: raise RuntimeError("Invalid backup location")
         destination.rename(backup)
     stage.rename(destination)
+    prune_backups(output)
     return destination
 
 

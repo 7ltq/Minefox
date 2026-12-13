@@ -23,10 +23,23 @@ if (-not (Test-Path -LiteralPath $compiler)) {
 }
 $stage = Join-Path $output ('.installer-payload-' + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $stage | Out-Null
-Expand-Archive -LiteralPath $zip -DestinationPath $stage
-$payload = Join-Path $stage 'Minefox'
-& $compiler '/Q' "/DProductVersion=$version" "/DSourceDir=$payload" "/DOutputDir=$output" (Join-Path $repo 'installer/minefox.iss')
-if ($LASTEXITCODE -ne 0) { throw 'Installer compilation failed' }
+try {
+    Expand-Archive -LiteralPath $zip -DestinationPath $stage
+    $payload = Join-Path $stage 'Minefox'
+    & $compiler '/Q' "/DProductVersion=$version" "/DSourceDir=$payload" "/DOutputDir=$output" (Join-Path $repo 'installer/minefox.iss')
+    if ($LASTEXITCODE -ne 0) { throw 'Installer compilation failed' }
+} finally {
+    # This is our unique extracted package, never a profile or arbitrary directory.
+    $resolvedStage = [IO.Path]::GetFullPath($stage)
+    $parent = [IO.Directory]::GetParent($resolvedStage).FullName
+    $marker = Join-Path $resolvedStage 'Minefox/minefox-package.json'
+    if ($parent -eq $output -and [IO.Path]::GetFileName($resolvedStage) -match '^\.installer-payload-[0-9a-f]{32}$' -and (Test-Path -LiteralPath $marker)) {
+        $identity = Get-Content -LiteralPath $marker -Raw | ConvertFrom-Json
+        if ($identity.application -eq 'Minefox' -and -not ((Get-Item -LiteralPath $resolvedStage).Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+            Remove-Item -LiteralPath $resolvedStage -Recurse -Force
+        }
+    }
+}
 $installer = Join-Path $output "Minefox-Setup-$version-windows-x64.exe"
 $hash = (Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash.ToLowerInvariant()
 [IO.File]::WriteAllText($installer + '.sha256', "$hash  $([IO.Path]::GetFileName($installer))`n")

@@ -1,4 +1,12 @@
-# Minefox 0.18 validation
+# Minefox 0.18.1 validation
+
+Windows x64, 13 December 2026. Eighteen isolated Gecko integration checks pass. The new regression check verifies that the native `DisableLaunchOnLogin` enterprise policy blocks even an explicit `LaunchOnLogin.enable()` request, and the relevant startup preferences are disabled. Earlier builds inherited upstream first-profile launch-on-login behavior; the hotfix prevents those Windows Run entries from returning.
+
+Eight Python tests pass, including retention of the latest rollback build, running packages, unrecognized directories and profile databases during generated-build cleanup. Builds keep one rollback package instead of accumulating every runtime copy. Installer extraction is removed after compilation. Full install/uninstall QA passed for 0.18.0; the local 0.18.1 rerun correctly refused to overwrite an existing personal installation. The same check is required on a clean Windows CI runner. Personal browser profiles are not used.
+
+Evidence: `qa-artifacts/minefox-0.18.1/integration-report.json` and `qa-artifacts/installer-0.18.1`. This release makes no new RAM, screenshot-latency or browser-startup performance claim. The executable remains unsigned and the independent signed security updater remains unfinished.
+
+## Historical Minefox 0.18 validation
 
 Windows x64, 13 December 2026. A per-user Inno Setup 7.1.1 installer was built from the verified portable package. The compiler download is hash-pinned and its Pyrsys publisher signature was verified. Installer QA checks installation in a separate directory, launcher/runtime validation, HTML/URL registration, the Start menu target, corresponding installer source, uninstall cleanup and preservation of an external profile fixture. Existing installations/registration are rejected by the QA script rather than overwritten. Personal profiles are outside the installer application directory and there is no profile-delete action.
 
