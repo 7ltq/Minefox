@@ -54,6 +54,7 @@ CHECK_NAMES = (
     "cookie_cleanup_on_close",
     "native_browser_import_assistant",
     "automatic_login_launch_disabled",
+    "signed_updater_initialized",
 )
 
 
@@ -560,6 +561,14 @@ def main():
             saved=driver.script("return {background:document.documentElement.dataset.background,logo:document.documentElement.dataset.logo,position:document.documentElement.dataset.position};")
             require(saved=={'background':'ocean','logo':'off','position':'top'},f'New-tab appearance did not persist: {saved}')
             driver.click('#customize')
+            driver.script("const e=document.getElementById('custom-color-hex');e.value='#124578';e.dispatchEvent(new Event('input',{bubbles:true}));")
+            require(driver.script("return getComputedStyle(document.documentElement).getPropertyValue('--background').trim();")=='#124578','Custom color was not applied')
+            driver.click('#close-customize')
+            driver.navigate(driver.current_url())
+            require(driver.script("return document.documentElement.dataset.background;")=='#124578','Custom HEX color was not retained')
+            driver.click('#customize')
+            geometry=driver.script("const e=document.getElementById('show-logo'),s=getComputedStyle(e),k=getComputedStyle(e,'::before');return {padding:s.padding,height:e.getBoundingClientRect().height,knob:k.height,top:k.top,close:getComputedStyle(document.getElementById('close-customize')).fontSize,eyedropper:document.getElementById('color-eyedropper').hasAttribute('eyedropper')};")
+            require(geometry=={'padding':'0px','height':20,'knob':'14px','top':'2px','close':'24px','eyedropper':True},f'Customization controls have wrong geometry: {geometry}')
             upload=driver.command('POST','/element',{'using':'css selector','value':'#wallpaper-file'})
             driver.command('POST',f"/element/{upload['element-6066-11e4-a52e-4f735466cecf']}/value",{'text':str(ROOT/'gecko/branding/icon128.png')})
             wait_for('local wallpaper',lambda:driver.script("return document.documentElement.hasAttribute('has-wallpaper');"))
@@ -893,6 +902,21 @@ def main():
             require(values=={'allowed':False,'enabled':False,'enableResult':False},f'Autostart can still be enabled: {values}')
             return values
         check('automatic_login_launch_disabled',check_no_autostart)
+        def check_updater():
+            with driver.chrome():
+                values=driver.script("const done=arguments[arguments.length-1];const u=window.Minefox.updater;if(!u){done({ready:false});return;}u.verifyEnvelope({payload:btoa('{}'),signature:btoa('invalid')}).then(()=>done({rejected:false}),()=>done({ready:true,rejected:true,enabled:Services.prefs.getBoolPref('minefox.updates.enabled'),check:typeof window.Minefox.checkMinefoxUpdates}));",asynchronous=True)
+            require(values=={'ready':True,'rejected':True,'enabled':True,'check':'function'},f'Updater not initialized safely: {values}')
+            fixture_path=os.environ.get('MINEFOX_QA_UPDATE_FIXTURE')
+            installer_path=os.environ.get('MINEFOX_QA_UPDATE_INSTALLER')
+            if fixture_path and installer_path:
+                envelope=json.loads(Path(fixture_path).read_text(encoding='utf-8'))
+                with driver.chrome():
+                    positive=driver.script("const e=arguments[0],p=arguments[1],done=arguments[arguments.length-1],u=window.Minefox.updater;u.verifyEnvelope(e).then(async data=>{await u.verifyDownload(p,data);let rejected=false;try{await u.verifyDownload(p,{...data,sha256:'0'.repeat(64)});}catch{rejected=true;}done({signature:true,download:true,alteredHashRejected:rejected});}).catch(error=>done({error:String(error)}));",envelope,str(Path(installer_path).resolve()),asynchronous=True)
+                require(positive=={'signature':True,'download':True,'alteredHashRejected':True},f'Signed installer validation failed: {positive}')
+                values['local_signed_installer']=positive
+            return values
+        check('signed_updater_initialized',check_updater)
+
 
         report["status"] = "passed"
         exit_code = 0

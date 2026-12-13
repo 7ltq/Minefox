@@ -60,3 +60,5 @@
 #PanelUI-fxa-cta-menu,
 #PanelUI-fxa-menu-privacy-tools-separator,
 #appMenu-fxa-get-firefox-button { display: none !important; }
+
+#minefox-button[update-available="true"]{box-shadow:inset 0 -3px #93b4e7}

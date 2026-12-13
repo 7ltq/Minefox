@@ -159,6 +159,11 @@ function initMinefoxPreferences() {
   action(network, 'Check Mullvad connection…', 'minefox-mullvad-check', () => chromeWindow.openTrustedLinkIn('https://mullvad.net/check', 'tab'));
   note(network, 'This opens Mullvad’s website, which sees your IP. Configure the VPN and its kill switch in the Mullvad app.');
   const tabs = panes.MinefoxTabs;
+  const updates = group(tabs, 'Minefox updates');
+  toggle(updates, 'Automatically check for updates', 'minefox.updates.enabled');
+  const releaseStatus = status(updates, 'minefox-release-status');
+  action(updates, 'Check for updates', 'minefox-check-release', async () => { await state().checkMinefoxUpdates(); releaseStatus.textContent = state().updater.status; }, releaseStatus);
+  note(updates, 'Checks once a day after startup. Downloads are verified before installation.');
   const appearance = group(tabs, 'Browser layout');
   choice(appearance, 'Interface density', 'browser.uidensity', [[0, 'Normal'], [1, 'Compact'], [2, 'Touch']]);
   toggle(appearance, 'Use vertical tabs', 'sidebar.verticalTabs');

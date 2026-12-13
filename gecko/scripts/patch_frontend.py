@@ -336,7 +336,7 @@ def plan_archive(path: Path, relative: str, previous: dict | None) -> tuple[dict
                 css = (FRONTEND / "preferences.css").read_text(encoding="utf-8")
                 new_text = text if css in text else text + "\n" + css
             elif name == BROWSER_INIT:
-                script = (FRONTEND / "minefox.js").read_text(encoding="utf-8") + "\n" + (FRONTEND / "privacy.js").read_text(encoding="utf-8")
+                script = (FRONTEND / "minefox.js").read_text(encoding="utf-8") + "\n" + (FRONTEND / "privacy.js").read_text(encoding="utf-8") + "\n" + (FRONTEND / "updater.js").read_text(encoding="utf-8").replace("__MINEFOX_UPDATE_KEY__", (FRONTEND / "update-key.json").read_text(encoding="utf-8"))
                 new_text = text if script in text else text + "\n" + script
             elif name == BROWSER_DOCUMENT:
                 new_text = text if 'minefox="true"' in text else replace_once(text, '<html id="main-window"', '<html id="main-window" minefox="true"', name)

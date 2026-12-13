@@ -1,6 +1,6 @@
-Minefox 0.18.1 - Windows x64 preview
+Minefox 0.19.0 - Windows x64 preview
 
-Installer: run Minefox-Setup-0.18.1-windows-x64.exe.
+Installer: run Minefox-Setup-0.19.0-windows-x64.exe.
 Portable ZIP: extract the entire folder and start Minefox.exe.
 Use the launcher, not the internal engine executable.
 
@@ -19,6 +19,7 @@ Installer program: %LOCALAPPDATA%\Programs\Minefox
 Uninstall keeps personal profiles. The installer does not change your default
 browser or enable startup tasks. Choose defaults in Windows Settings.
 
-This is an unsigned preview. A signed automatic updater is not available yet.
-Download updates only from https://github.com/7ltq/Minefox/releases.
+This is an unsigned preview. Installed copies check for signed update metadata daily.
+Updates require confirmation and verify installer hashes before launching setup.
+Portable copies update through https://github.com/7ltq/Minefox/releases.
 Source, modified Mozilla resources, third-party notices and licenses are included.

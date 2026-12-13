@@ -102,12 +102,11 @@ pub fn apply(
 pub fn ask(sources: &[Source]) -> Result<Choice, String> {
     use windows_sys::Win32::UI::Controls::{
         TaskDialogIndirect, TASKDIALOGCONFIG, TASKDIALOG_BUTTON, TDF_ALLOW_DIALOG_CANCELLATION,
-        TDF_USE_COMMAND_LINKS,
     };
     let wide = |text: &str| text.encode_utf16().chain(Some(0)).collect::<Vec<_>>();
     let title = wide("Welcome to Minefox");
-    let heading = wide("Bring your browser data with you?");
-    let content = wide("You can import data from a browser on this PC, or start fresh. Your original browser and its data stay unchanged.\n\nFirefox and Waterfox: bookmarks, history, cookies and saved logins. A Primary Password is still required if one is set. Extensions and live site storage are not copied. Other browsers use the import assistant and offer the data they support.");
+    let heading = wide("Import browser data");
+    let content = wide("Import bookmarks, history, cookies and saved passwords, or start fresh. The original browser stays unchanged.\n\nFirefox and Waterfox extensions are not copied. A Primary Password is required if one is set. Other browsers use the built-in import assistant.");
     let mut labels: Vec<Vec<u16>> = sources
         .iter()
         .map(|source| {
@@ -117,23 +116,16 @@ pub fn ask(sources: &[Source]) -> Result<Choice, String> {
                 .unwrap_or_default()
                 .to_string_lossy();
             let name: String = name.chars().filter(|c| !c.is_control()).take(120).collect();
-            wide(&format!("Import from {}\n{}", source.browser, name))
+            wide(&format!("{} ({})", source.browser, name))
         })
         .collect();
-    labels.push(wide(
-        "Chrome, Edge or another browser…\nChoose a browser and which data to import.",
-    ));
-    labels.push(wide("Start fresh\nContinue without importing data."));
-    labels.push(wide("Cancel\nClose Minefox without starting the browser."));
+    labels.push(wide("Chrome, Edge or another browser"));
+    labels.push(wide("Start fresh"));
     let buttons: Vec<TASKDIALOG_BUTTON> = labels
         .iter()
         .enumerate()
         .map(|(index, label)| TASKDIALOG_BUTTON {
-            nButtonID: if index == sources.len() + 2 {
-                2
-            } else {
-                1000 + index as i32
-            },
+            nButtonID: 1000 + index as i32,
             pszButtonText: label.as_ptr(),
         })
         .collect();
@@ -144,30 +136,43 @@ pub fn ask(sources: &[Source]) -> Result<Choice, String> {
         unsafe { windows_sys::Win32::System::LibraryLoader::GetModuleHandleW(std::ptr::null()) };
     // MAKEINTRESOURCEW(1): Win32 interprets this as a resource ID, not memory.
     config.Anonymous1.pszMainIcon = std::ptr::without_provenance(1);
-    config.dwFlags = TDF_ALLOW_DIALOG_CANCELLATION | TDF_USE_COMMAND_LINKS;
+    config.dwFlags = TDF_ALLOW_DIALOG_CANCELLATION;
     config.pszWindowTitle = title.as_ptr();
     config.pszMainInstruction = heading.as_ptr();
     config.pszContent = content.as_ptr();
-    config.cButtons = buttons.len() as u32;
-    config.pButtons = buttons.as_ptr();
-    config.nDefaultButton = 1001 + sources.len() as i32;
-    config.cxWidth = 390;
+    let continue_label = wide("Continue");
+    let cancel_label = wide("Cancel");
+    let actions = [
+        TASKDIALOG_BUTTON {
+            nButtonID: 1,
+            pszButtonText: continue_label.as_ptr(),
+        },
+        TASKDIALOG_BUTTON {
+            nButtonID: 2,
+            pszButtonText: cancel_label.as_ptr(),
+        },
+    ];
+    config.cButtons = actions.len() as u32;
+    config.pButtons = actions.as_ptr();
+    config.cRadioButtons = buttons.len() as u32;
+    config.pRadioButtons = buttons.as_ptr();
+    config.nDefaultRadioButton = 1001 + sources.len() as i32;
+    config.nDefaultButton = 1;
+    config.cxWidth = 320;
     let mut selected = 0;
-    let result = unsafe {
-        TaskDialogIndirect(
-            &config,
-            &mut selected,
-            std::ptr::null_mut(),
-            std::ptr::null_mut(),
-        )
-    };
+    let mut radio = 0;
+    let result =
+        unsafe { TaskDialogIndirect(&config, &mut selected, &mut radio, std::ptr::null_mut()) };
     if result < 0 {
         return Err(format!(
             "The welcome dialog could not open (0x{:08x})",
             result as u32
         ));
     }
-    Ok(match selected - 1000 {
+    if selected != 1 {
+        return Ok(Choice::Cancel);
+    }
+    Ok(match radio - 1000 {
         n if n >= 0 && (n as usize) < sources.len() => Choice::Profile(n as usize),
         n if n == sources.len() as i32 => Choice::Other,
         n if n == sources.len() as i32 + 1 => Choice::Fresh,

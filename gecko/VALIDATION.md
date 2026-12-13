@@ -1,4 +1,12 @@
-# Minefox 0.18.1 validation
+# Minefox 0.19.0 validation
+
+Windows x64, 13 December 2026. Nineteen isolated Gecko checks pass. Custom HEX colors persist after reload, and the New Tab switch and close-button geometry are checked. The native eyedropper control and its engine preference are present; physical screen-color selection is not automated. The first-run dialog now uses native radio choices and normal Continue/Cancel buttons instead of a command-link list. Eleven launcher tests and Clippy pass.
+
+Nine Node security tests and eight Python resource/archive tests pass. A local Gecko fixture verifies the production RSA signature against a real installer, accepts its size/hash, and rejects an altered hash. It does not launch setup from a personal browser session. Clean Windows CI verifies installation/uninstallation separately. See [UPDATES.md](UPDATES.md) for channel operation and signing-key handling. Windows executables remain unsigned by Authenticode.
+
+Evidence: `qa-artifacts/minefox-0.19-final/integration-report.json`. This release makes no new RAM or browser-startup benchmark claim.
+
+## Historical Minefox 0.18.1 validation
 
 Windows x64, 13 December 2026. Eighteen isolated Gecko integration checks pass. The new regression check verifies that the native `DisableLaunchOnLogin` enterprise policy blocks even an explicit `LaunchOnLogin.enable()` request, and the relevant startup preferences are disabled. Earlier builds inherited upstream first-profile launch-on-login behavior; the hotfix prevents those Windows Run entries from returning.
 

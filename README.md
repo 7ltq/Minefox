@@ -2,17 +2,17 @@
 <h1 align="center">Minefox</h1>
 <p align="center">An independent Gecko browser for Windows.<br>Qwant search. A quiet New Tab. Privacy controls within reach.</p>
 <p align="center"><a href="https://github.com/7ltq/Minefox/actions/workflows/minefox-windows.yml"><img src="https://github.com/7ltq/Minefox/actions/workflows/minefox-windows.yml/badge.svg" alt="Windows build"></a></p>
-<p align="center"><a href="https://github.com/7ltq/Minefox/releases/download/v0.18.1/Minefox-Setup-0.18.1-windows-x64.exe"><strong>Download Windows installer</strong></a> · <a href="https://github.com/7ltq/Minefox/releases/tag/v0.18.1">Release notes & portable ZIP</a> · <a href="https://github.com/7ltq/Minefox/issues">Report a bug</a></p>
+<p align="center"><a href="https://github.com/7ltq/Minefox/releases/download/v0.19.0/Minefox-Setup-0.19.0-windows-x64.exe"><strong>Download Windows installer</strong></a> · <a href="https://github.com/7ltq/Minefox/releases/tag/v0.19.0">Release notes & portable ZIP</a> · <a href="https://github.com/7ltq/Minefox/issues">Report a bug</a></p>
 
 ## Try the preview
 
-1. Download **Minefox-Setup-0.18.1-windows-x64.exe** from the release above.
+1. Download **Minefox-Setup-0.19.0-windows-x64.exe** from the release above.
 2. Install for your Windows user account; administrator rights are not required.
 3. On the first normal launch, choose an import source or **Start fresh**.
 
 Windows 10 version 2004 or later / Windows 11, x64. The installer does not change your default browser or enable startup tasks. It registers Minefox as an available browser. A portable ZIP is also provided.
 
-**This is an unsigned preview.** Windows may display an unknown-publisher or reputation warning. An independent signed automatic updater is not available yet. Keep another browser available and get new builds from [Releases](https://github.com/7ltq/Minefox/releases).
+**This is an unsigned preview.** Windows may display an unknown-publisher or reputation warning. Installed copies check for Minefox updates once a day after startup. Update metadata has a separate RSA signature and installer downloads are checked against its SHA-256 digest. Download and installation require confirmation. Portable copies use the release ZIP. Older versions need this installer once to enable the updater.
 
 ## Make it yours
 

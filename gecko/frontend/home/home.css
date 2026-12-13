@@ -36,3 +36,13 @@ body{background-image:linear-gradient(#0002,#0002),var(--wallpaper,none);backgro
 @media(forced-colors:active){#customize-panel .option-row input[type="checkbox"]{appearance:auto}#customize-panel .option-row input::before{display:none}}
 @media(min-width:1000px){body:has(#customize-panel[open]) main{margin-left:max(24px,calc((100vw - 350px - 624px)/2))}}
 @media(forced-colors:active){#customize-panel{border:1px solid CanvasText}#background-colors span{forced-color-adjust:none}}
+
+/* Reset inherited text-input padding before drawing the switch track. */
+#customize-panel .option-row input[type="checkbox"]{padding:0;width:32px;height:20px}
+#customize-panel .option-row input[type="checkbox"]::before{width:14px;height:14px;top:2px;left:2px}
+#customize-panel .option-row input[type="checkbox"]:checked::before{transform:translateX(12px)}
+#customize-panel #close-customize{display:grid;place-items:center;width:32px;height:32px;padding:0;border:0;background:transparent;font-size:24px;line-height:1;border-radius:4px}
+#customize-panel #close-customize:hover{background:#ffffff18}
+#customize-panel .custom-color{display:flex;align-items:center;gap:10px;font-size:14px;color:inherit;margin-top:22px}
+#custom-color,#color-eyedropper{width:36px;height:32px;padding:2px;flex:none;cursor:pointer}
+#custom-color-hex{width:94px;padding:7px;font:13px monospace}

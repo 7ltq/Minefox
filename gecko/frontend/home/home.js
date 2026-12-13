@@ -109,7 +109,7 @@
   let settings = { ...defaults };
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) || '{}');
-    if (colors.has(saved.background)) settings.background = saved.background;
+    if (colors.has(saved.background) || /^#[0-9a-f]{6}$/i.test(saved.background)) settings.background = saved.background;
     if (['center','top'].includes(saved.position)) settings.position = saved.position;
     for (const key of ['logo','search','shortcuts']) if (typeof saved[key] === 'boolean') settings[key] = saved[key];
     if (typeof saved.wallpaper === 'string' && saved.wallpaper.length < 2800000 && /^data:image\/jpeg;base64,[a-z0-9+/=]+$/i.test(saved.wallpaper)) settings.wallpaper = saved.wallpaper;
@@ -117,6 +117,8 @@
   const apply = () => {
     const root = document.documentElement;
     root.dataset.background = settings.background;
+    if (/^#[0-9a-f]{6}$/i.test(settings.background)) root.style.setProperty('--background', settings.background);
+    else root.style.removeProperty('--background');
     root.dataset.position = settings.position;
     for (const key of ['logo','search','shortcuts']) root.dataset[key] = settings[key] ? 'on' : 'off';
     root.style.setProperty('--wallpaper', settings.wallpaper ? `url("${settings.wallpaper}")` : 'none');
@@ -130,6 +132,10 @@
   };
   const syncControls = () => {
     for (const radio of panel.querySelectorAll('[name="background"]')) radio.checked = radio.value === settings.background;
+    const color = /^#[0-9a-f]{6}$/i.test(settings.background) ? settings.background : ({midnight:'#18191d',ash:'#292b30',ocean:'#152c36',dusk:'#2a2338'}[settings.background]);
+    document.getElementById('custom-color').value = color;
+    document.getElementById('color-eyedropper').value = color;
+    document.getElementById('custom-color-hex').value = color;
     document.getElementById('home-position').value = settings.position;
     for (const key of ['logo','search','shortcuts']) document.getElementById('show-'+key).checked = settings[key];
   };
@@ -146,6 +152,16 @@
     }
     save();
   });
+  for (const id of ['custom-color','custom-color-hex','color-eyedropper']) {
+    document.getElementById(id).addEventListener('input', event => {
+      const value = event.target.value.trim();
+      event.target.setCustomValidity(/^#[0-9a-f]{6}$/i.test(value) ? '' : 'Enter a six-digit HEX color, such as #18191d.');
+      if (!/^#[0-9a-f]{6}$/i.test(value)) return;
+      settings.background = value.toLowerCase(); settings.wallpaper = ''; save();
+      for (const control of ['custom-color','custom-color-hex','color-eyedropper']) { document.getElementById(control).value = settings.background; document.getElementById(control).title = settings.background; }
+      for (const radio of panel.querySelectorAll('[name=background]')) radio.checked = false;
+    });
+  }
   const upload = document.getElementById('wallpaper-file');
   document.getElementById('choose-wallpaper').addEventListener('click', () => upload.click());
   upload.addEventListener('change', async () => {
