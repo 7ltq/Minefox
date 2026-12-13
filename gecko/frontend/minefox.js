@@ -13,11 +13,14 @@
     ready: false,
     identity: { appUserModelId: "Minefox.Desktop", applied: false },
     lastPause: { paused: 0, protected: 0 },
-    async suspendIdleTabs({ minimumAgeMs = 5 * 60 * 1000 } = {}) {
+    async suspendIdleTabs({ minimumAgeMs = Math.max(1, Services.prefs.getIntPref("minefox.memorySaver.delayMinutes", 2)) * 60 * 1000 } = {}) {
       if (state.busy) return { paused: 0, protected: 0, reason: "busy" };
       state.busy = true;
       const result = { paused: 0, protected: 0 };
       try {
+        // A single foreground tab cannot be paused. Avoid initializing the
+        // download list and session machinery every minute in that case.
+        if (gBrowser.tabs.length < 2) return result;
         const { TabUnloader } = ChromeUtils.importESModule("moz-src:///browser/components/tabbrowser/TabUnloader.sys.mjs");
         const { Downloads } = ChromeUtils.importESModule("resource://gre/modules/Downloads.sys.mjs");
         const downloads = await (await Downloads.getList(Downloads.ALL)).getAll();
@@ -55,7 +58,7 @@
     },
     async checkUpdates() {
       const label = document.getElementById("minefox-update-status");
-      label.textContent = "Checking Mozilla security releases…";
+      label.setAttribute("label", "Checking Mozilla security releases…");
       try {
         const response = await fetch("https://product-details.mozilla.org/1.0/firefox_versions.json", {
           credentials: "omit", cache: "no-store", redirect: "error", signal: AbortSignal.timeout(10000),
@@ -65,10 +68,10 @@
         if (!/^\d+(?:\.\d+){1,3}$/.test(latest)) throw new Error("invalid version");
         const current = Services.appinfo.platformVersion;
         const newer = Services.vc.compare(latest, current) > 0;
-        label.textContent = newer ? `Gecko ${latest} is available. Update the Minefox package.` : `Gecko ${current} is up to date.`;
+        label.setAttribute("label", newer ? `Gecko ${latest} is available. Update the Minefox package.` : `Gecko ${current} is up to date.`);
         return { current, latest, newer };
       } catch {
-        label.textContent = "Could not check. Try again when you are online.";
+        label.setAttribute("label", "Could not check. Try again when you are online.");
         return { error: true };
       }
     },
@@ -98,6 +101,16 @@
       }
       Services.prefs.setIntPref("minefox.settings.version", 15);
     }
+    if (Services.prefs.getIntPref("minefox.settings.version", 0) < 16) {
+      // Respect an existing explicit choice, including in an imported profile.
+      for (const [pref, value] of Object.entries({
+        "minefox.memorySaver.delayMinutes": 2,
+        "browser.sessionhistory.max_total_viewers": 2,
+      })) {
+        if (!Services.prefs.prefHasUserValue(pref) && !Services.prefs.prefIsLocked(pref)) Services.prefs.setIntPref(pref, value);
+      }
+      Services.prefs.setIntPref("minefox.settings.version", 16);
+    }
     try {
       if (Services.appinfo.OS === "WINNT" && !Services.appinfo.isHeadless) {
         const privateWindow = ChromeUtils.importESModule("resource://gre/modules/PrivateBrowsingUtils.sys.mjs").PrivateBrowsingUtils.isWindowPrivate(window);
@@ -115,66 +128,75 @@
       for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
       return node;
     };
-    const html = (tag, attributes = {}) => {
-      const node = document.createElementNS("http://www.w3.org/1999/xhtml", tag);
-      for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
-      return node;
+    const panel = create("panel", { id: "minefox-panel", type: "arrow", orient: "vertical" });
+    const body = create("vbox", { class: "panel-subview-body" }); panel.append(body);
+    const item = (label, action, id, type) => {
+      const node = create(type === "checkbox" ? "checkbox" : "toolbarbutton", { label, class: type ? "" : "subviewbutton", ...(id ? { id } : {}) });
+      node.addEventListener("command", action); body.append(node); return node;
     };
-    const panel = html("div", { id: "minefox-panel", popover: "auto", role: "dialog", "aria-label": "Minefox", tabindex: "-1" });
-    const body = html("div", { id: "minefox-panel-body" });
-    const title = html("h2", { class: "minefox-panel-title" }); title.textContent = "Minefox"; body.append(title);
-    const automatic = html("input", { id: "minefox-memory-saver", type: "checkbox" });
-    automatic.addEventListener("change", () => Services.prefs.setBoolPref(PREF, automatic.checked));
-    const automaticLabel = html("label"); automaticLabel.append(automatic, "Pause idle tabs after 5 minutes"); body.append(automaticLabel);
-    const status = html("p", { id: "minefox-memory-status" });
-    body.append(status);
-    const button = (label, action, id) => {
-      const item = html("button", { type: "button", ...(id ? { id } : {}) }); item.textContent = label;
-      item.addEventListener("click", action); body.append(item); return item;
-    };
-    button("Pause background tabs now", async () => {
-      const result = await state.suspendIdleTabs({ minimumAgeMs: 0 });
-      status.textContent = result.reason === "download" ? "Downloads are active. Tabs stay awake." : `${result.paused} tabs paused. Switch to a tab to resume it.`;
-    }, "minefox-pause-now");
-    const compact = html("input", { id: "minefox-compact", type: "checkbox" });
-    compact.addEventListener("change", () => Services.prefs.setIntPref("browser.uidensity", compact.checked ? 1 : 0));
-    const compactLabel = html("label"); compactLabel.append(compact, "Compact interface"); body.append(compactLabel);
-    button("Privacy and security settings", () => { panel.hidePopover(); openTrustedLinkIn("about:preferences#privacy", "tab"); });
-    button("Import from Waterfox", () => {
-      const file = Services.dirsvc.get("GreD", Ci.nsIFile).parent;
-      file.append("Minefox.exe");
+    item("Privacy", () => state.openSettings(), "minefox-open-privacy");
+    item("Tabs & appearance", () => state.openSettings("minefoxTabs"), "minefox-open-tabs");
+    body.append(create("toolbarseparator"));
+    const automatic = item("Pause idle tabs", () => Services.prefs.setBoolPref(PREF, automatic.checked), "minefox-memory-saver", "checkbox");
+    item("Pause background tabs now", () => state.suspendIdleTabs({ minimumAgeMs: 0 }), "minefox-pause-now");
+    const compact = item("Compact interface", () => Services.prefs.setIntPref("browser.uidensity", compact.checked ? 1 : 0), "minefox-compact", "checkbox");
+    body.append(create("toolbarseparator"));
+    item("Import from Waterfox…", () => {
+      const file = Services.dirsvc.get("GreD", Ci.nsIFile).parent; file.append("Minefox.exe");
       const process = Cc["@mozilla.org/process/util;1"].createInstance(Ci.nsIProcess);
       process.init(file); process.runwAsync(["--import-waterfox"], 1, null, false);
-      panel.hidePopover();
-    });
-    body.append(html("hr"));
-    button("Check security updates", () => state.checkUpdates(), "minefox-check-updates");
-    const updateStatus = html("p", { id: "minefox-update-status" });
-    updateStatus.textContent = `Gecko ${Services.appinfo.platformVersion}`;
-    body.append(updateStatus); panel.append(body); document.documentElement.append(panel);
-    const toolbar = create("toolbarbutton", { id: "minefox-button", class: "toolbarbutton-1", label: "Minefox", tooltiptext: "Minefox controls", image: "chrome://branding/content/icon32.png" });
+    }, "minefox-import-waterfox");
+    item("Check security updates", () => state.checkUpdates(), "minefox-check-updates");
+    body.append(create("toolbarbutton", { class: "subviewbutton", id: "minefox-update-status", label: `Gecko ${Services.appinfo.platformVersion}`, disabled: "true" }));
+    document.getElementById("mainPopupSet").append(panel);
+    const toolbar = create("toolbarbutton", { id: "minefox-button", class: "toolbarbutton-1", label: "Minefox", tooltiptext: "Minefox", image: "chrome://branding/content/icon32.png" });
     toolbar.addEventListener("command", () => {
-      if (panel.matches(":popover-open")) { panel.hidePopover(); return; }
-      const rect = toolbar.getBoundingClientRect();
-      panel.style.top = `${rect.bottom + 8}px`;
-      panel.style.right = `${Math.max(12, window.innerWidth - rect.right)}px`;
-      panel.showPopover(); panel.focus();
+      if (panel.state === "open") panel.hidePopup();
+      else panel.openPopup(toolbar, "after_end");
     });
-    const menuButton = document.getElementById("PanelUI-button"); menuButton.before(toolbar);
-    panel.addEventListener("beforetoggle", () => {
+    document.getElementById("PanelUI-button").before(toolbar);
+    panel.addEventListener("popupshowing", () => {
       automatic.checked = Services.prefs.getBoolPref(PREF, true);
       compact.checked = Services.prefs.getIntPref("browser.uidensity", 0) === 1;
-      status.textContent = "Active tabs, media, downloads and filled forms stay awake.";
     });
+    state.cleanLink = value => {
+      const url = new URL(value);
+      if (!/^https?:$/.test(url.protocol)) return null;
+      // Preserve the encoding/order of every remaining parameter (signed links
+      // can depend on exact query bytes). Strip only this explicit key list.
+      const original = url.search.slice(1).split("&");
+      const filtered = original.filter(pair => {
+        let key;
+        try { key = decodeURIComponent(pair.split("=", 1)[0].replaceAll("+", " ")); }
+        catch { return true; }
+        return !/^utm_/i.test(key) && !/^(fbclid|gclid|dclid|msclkid|mc_cid|mc_eid)$/i.test(key);
+      });
+      if (filtered.length !== original.length) url.search = filtered.join("&");
+      return url.href;
+    };
+    const clipboard = () => Cc["@mozilla.org/widget/clipboardhelper;1"].getService(Ci.nsIClipboardHelper);
+    state.copyTabLinks = () => {
+      const links = Array.from(gBrowser.tabs, tab => tab.linkedBrowser.currentURI?.spec).filter(link => /^https?:/.test(link || ""));
+      if (links.length) clipboard().copyString(links.join("\n"));
+      return links.length;
+    };
     const context = document.getElementById("tabContextMenu");
     const keep = create("menuitem", { id: "minefox-keep-awake", type: "checkbox", label: "Keep this tab awake" });
     keep.addEventListener("command", () => {
       const tab = window.TabContextMenu.contextTab;
-      sessions().setCustomTabValue(tab, "minefox.keepAwake", String(keep.getAttribute("checked") === "true"));
+      sessions().setCustomTabValue(tab, "minefox.keepAwake", String(sessions().getCustomTabValue(tab, "minefox.keepAwake") !== "true"));
     });
-    context.append(create("menuseparator"), keep);
+    const clean = create("menuitem", { id: "minefox-copy-clean-link", label: "Copy link without tracking parameters" });
+    clean.addEventListener("command", () => {
+      const link = state.cleanLink(window.TabContextMenu.contextTab.linkedBrowser.currentURI.spec);
+      if (link) clipboard().copyString(link);
+    });
+    const allLinks = create("menuitem", { id: "minefox-copy-tab-links-context", label: "Copy all web tab links" });
+    allLinks.addEventListener("command", state.copyTabLinks);
+    context.append(create("menuseparator"), keep, clean, allLinks);
     context.addEventListener("popupshowing", () => {
       const tab = window.TabContextMenu.contextTab;
+      clean.disabled = !/^https?:/.test(tab.linkedBrowser.currentURI?.spec || "");
       keep.setAttribute("checked", String(sessions().getCustomTabValue(tab, "minefox.keepAwake") === "true"));
     });
     const timer = window.setInterval(() => {

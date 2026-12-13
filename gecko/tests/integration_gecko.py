@@ -186,6 +186,23 @@ class Driver:
         self.command("POST", "/window", {"handle": handle})
         return handle
 
+    def open_minefox_settings(self, category='minefoxPrivacy'):
+        with self.chrome():
+            self.script('window.Minefox.openSettings(arguments[0]);', category)
+        def find_settings():
+            for handle in self.command('GET', '/window/handles'):
+                self.command('POST', '/window', {'handle': handle})
+                if self.current_url().startswith('about:preferences'):
+                    return handle
+            return None
+        handle = wait_for('native Minefox preferences tab', find_settings)
+        wait_for('native Minefox preferences controls', lambda: self.script("return !!document.getElementById('minefox-reject-cookies');"))
+        return handle
+
+    def click(self, selector):
+        node = self.command('POST', '/element', {'using': 'css selector', 'value': selector})
+        self.command('POST', f"/element/{node['element-6066-11e4-a52e-4f735466cecf']}/click", {})
+
     def install_addon(self, path, temporary):
         encoded = base64.b64encode(path.read_bytes()).decode("ascii")
         return self.command("POST", "/moz/addon/install", {"addon": encoded, "temporary": temporary})
@@ -516,7 +533,7 @@ def main():
             require(action.scheme == "https" and action.hostname == "www.qwant.com", f"Unexpected search destination: {details['action']}")
             require((details.get("queryField") or {}).get("name") == "q", "Search form has no q query field")
             visible = driver.script("return {text:document.body.innerText, favorites:document.getElementById('favorites').hidden};")
-            require('MIDNIGHT' not in visible['text'] and 'Firefox · Gecko' not in visible['text'] and visible['favorites'], 'Default home is not minimal')
+            require('MIDNIGHT' not in visible['text'] and 'Firefox Ã‚Â· Gecko' not in visible['text'] and visible['favorites'], 'Default home is not minimal')
             driver.script("document.getElementById('customize').click(); const f=document.getElementById('favorite-form'); f.elements.label.value='Local test'; f.elements.address.value=arguments[0]; f.requestSubmit();", fixture_url)
             require(driver.script("return document.querySelector('#favorites a')?.href;") == fixture_url, 'Favorite was not added')
             driver.navigate(driver.current_url())
@@ -540,25 +557,45 @@ def main():
             require(addon['signedState']>=addon['signedThreshold'] and not addon['temporarilyInstalled'],f'uBlock is not normally signed/installed: {addon}')
             driver.navigate(fixture_url)
             driver.command('POST','/cookie',{'cookie':{'name':'minefox_export_probe','value':'synthetic-session','path':'/','expiry':int(time.time())+86400}})
+            original_handle = driver.command('GET', '/window')
+            driver.open_minefox_settings()
+            require(driver.current_url().endswith('#minefoxPrivacy'), 'Privacy entry did not open the native category')
             with driver.chrome():
-                wait_for('own privacy settings',lambda:driver.script('return !!window.Minefox?.openSettings;'))
-                driver.script('window.Minefox.openSettings();')
                 snapshot=driver.script("return window.Minefox.cookieSnapshot().some(c=>c.name==='minefox_export_probe'&&c.value==='synthetic-session');")
                 require(snapshot is True,'Cookie export snapshot omitted the test cookie')
                 export=run_directory/'synthetic-cookies.json'
                 driver.script('const done=arguments[arguments.length-1];window.Minefox.writeCookieExport(arguments[0]).then(()=>done(true),e=>done({error:String(e)}));',str(export),asynchronous=True)
                 exported=json.loads(export.read_text(encoding='utf-8'))
                 require(exported['format']=='minefox.cookies.v1' and any(c['name']=='minefox_export_probe' for c in exported['cookies']),'JSON cookie export did not preserve the synthetic cookie')
-                for selector,pref,expected in [('#setting-javascript\\.enabled','javascript.enabled',False),('#setting-javascript\\.enabled','javascript.enabled',True),('#minefox-reject-cookies','network.cookie.cookieBehavior',2),('#minefox-reject-cookies','network.cookie.cookieBehavior',5),('#setting-privacy\\.sanitize\\.sanitizeOnShutdown','privacy.sanitize.sanitizeOnShutdown',True),('#setting-privacy\\.sanitize\\.sanitizeOnShutdown','privacy.sanitize.sanitizeOnShutdown',False)]:
-                    node=driver.command('POST','/element',{'using':'css selector','value':selector});driver.command('POST',f"/element/{node['element-6066-11e4-a52e-4f735466cecf']}/click",{})
+            for selector,pref,expected in [('[id="setting-javascript.enabled"]','javascript.enabled',False),('[id="setting-javascript.enabled"]','javascript.enabled',True),('#minefox-reject-cookies','network.cookie.cookieBehavior',2),('#minefox-reject-cookies','network.cookie.cookieBehavior',5),('[id="setting-privacy.sanitize.sanitizeOnShutdown"]','privacy.sanitize.sanitizeOnShutdown',True),('[id="setting-privacy.sanitize.sanitizeOnShutdown"]','privacy.sanitize.sanitizeOnShutdown',False)]:
+                driver.click(selector)
+                with driver.chrome():
                     value=driver.script("return typeof arguments[1]==='boolean'?Services.prefs.getBoolPref(arguments[0]):Services.prefs.getIntPref(arguments[0]);",pref,expected)
-                    diagnostic=driver.script("return {locked:Services.prefs.prefIsLocked(arguments[0]),category:Services.prefs.getStringPref('browser.contentblocking.category'),checked:document.getElementById('minefox-reject-cookies').checked};",pref)
-                    require(value==expected,f'Privacy control failed: {pref}: {value}; {diagnostic}')
-                driver.screenshot(screenshots/'12-minefox-settings.png',chrome=True)
+                require(value==expected,f'Privacy control failed: {pref}: {value}')
+            driver.script("document.querySelector('.main-content').scrollTop=0;")
+            driver.screenshot(screenshots/'12-minefox-settings.png',chrome=True)
+            driver.click('#category-MinefoxTabs')
+            wait_for('native tabs category',driver.current_url,lambda v:v.endswith('#minefoxTabs'))
+            driver.click('[id="setting-sidebar.verticalTabs"]')
+            with driver.chrome():
+                require(driver.script("return Services.prefs.getBoolPref('sidebar.verticalTabs');"),'Vertical tab control failed')
+            driver.click('[id="setting-sidebar.verticalTabs"]')
+            for pref, value in [('minefox.memorySaver.delayMinutes', 5), ('browser.sessionhistory.max_total_viewers', 0), ('minefox.memorySaver.delayMinutes', 2), ('browser.sessionhistory.max_total_viewers', 2)]:
+                driver.script("const e=document.getElementById('setting-'+arguments[0]);e.value=String(arguments[1]);e.dispatchEvent(new Event('command',{bubbles:true}));", pref, value)
+                with driver.chrome():
+                    require(driver.script('return Services.prefs.getIntPref(arguments[0]);', pref) == value, f'Native memory setting failed: {pref}')
+            driver.screenshot(screenshots/'13-minefox-tabs.png',chrome=True)
+            with driver.chrome():
+                cleaned=driver.script("return window.Minefox.cleanLink('https://example.com/path?utm_source=test&fbclid=123&q=keep#section');")
+                require(cleaned=='https://example.com/path?q=keep#section',f'Clean link corrupted the destination: {cleaned}')
+                require(driver.script("return window.Minefox.cleanLink('https://example.com/?q=two%20words&sig=a%2fb&utm_source=test');") == 'https://example.com/?q=two%20words&sig=a%2fb', 'Clean link changed retained query encoding')
+                require(driver.script("return window.Minefox.cleanLink('about:preferences');") is None,'Clean link accepted a privileged URL')
+                require(driver.script("return !!document.getElementById('minefox-privacy-button') && !!document.getElementById('minefox-copy-clean-link');"),'Native privacy/tab entry missing')
                 cleared=driver.script('const done=arguments[arguments.length-1];window.Minefox.clearCookies().then(done);',asynchronous=True)
                 require(cleared==0,'Cookie deletion failed')
                 require(driver.script("return !window.Minefox.cookieSnapshot().some(c=>c.name==='minefox_export_probe');"),'Cookie survived deletion')
-                driver.script("document.getElementById('minefox-settings').close();")
+            driver.command('DELETE','/window')
+            driver.command('POST','/window',{'handle':original_handle})
             return {'ublock':addon,'cookie_snapshot':True,'cookie_deletion':True,'controls':True}
 
         check('minefox_privacy_settings_and_bundled_ublock',check_privacy_settings)
@@ -577,19 +614,21 @@ def main():
             with driver.chrome():
                 element=driver.command('POST','/element',{'using':'css selector','value':'#minefox-button'})
                 driver.command('POST',f"/element/{element['element-6066-11e4-a52e-4f735466cecf']}/click",{})
-                wait_for('the Minefox controls popup',lambda:driver.script("return document.getElementById('minefox-panel').matches(':popover-open');"),lambda value:value is True)
+                wait_for('the Minefox controls popup',lambda:driver.script("return document.getElementById('minefox-panel').state === 'open';"),lambda value:value is True)
             driver.screenshot(screenshots/'10-minefox-controls.png',chrome=True)
             with driver.chrome():
                 element=driver.command('POST','/element',{'using':'css selector','value':'#minefox-panel'})
                 encoded=driver.command('GET',f"/element/{element['element-6066-11e4-a52e-4f735466cecf']}/screenshot")
                 (screenshots/'11-minefox-panel.png').write_bytes(base64.b64decode(encoded))
                 for selector,preference,expected in [('#minefox-memory-saver','minefox.memorySaver.enabled',False),('#minefox-memory-saver','minefox.memorySaver.enabled',True),('#minefox-compact','browser.uidensity',1)]:
-                    element=driver.command('POST','/element',{'using':'css selector','value':selector})
-                    driver.command('POST',f"/element/{element['element-6066-11e4-a52e-4f735466cecf']}/click",{})
+                    driver.script("const p=document.getElementById('minefox-panel'); if(p.state!=='open') p.openPopup(document.getElementById('minefox-button'),'after_end');")
+                    # Native popup widgets have no reliable headless pointer coordinates.
+                    # Activate the native element; preferences-page controls use WebDriver clicks.
+                    driver.script("document.querySelector(arguments[0]).click();", selector)
                     actual=driver.script("return typeof arguments[1]==='boolean'?Services.prefs.getBoolPref(arguments[0]):Services.prefs.getIntPref(arguments[0]);",preference,expected)
                     require(actual==expected,f'Native control did not change {preference}: {actual}')
                 driver.script("Services.prefs.setIntPref('browser.uidensity',0);")
-            with driver.chrome():driver.script("document.getElementById('minefox-panel').hidePopover();")
+            with driver.chrome():driver.script("document.getElementById('minefox-panel').hidePopup();")
             with driver.chrome():
                 updates=driver.script("const done=arguments[arguments.length-1];window.Minefox.checkUpdates().then(done);",asynchronous=True)
             require(updates.get('current')=='162.0' and updates.get('latest'),f'Security release check failed: {updates}')
@@ -630,7 +669,12 @@ def main():
             require(driver.script("return document.getElementById('draft').value;")=='Keep this unsaved draft','Unsaved form text was lost')
             # Remove the synthetic media flag, then leave the selected tab live.
             with driver.chrome():driver.script("for(const tab of gBrowser.tabs)if(tab._minefoxQAKind==='media')tab.removeAttribute('soundplaying');")
-            return {'pause':result,'states':states,'restored':True,'draft_retained':True,'active_download_protected':True}
+            with driver.chrome():
+                driver.script("window.minefoxQAReclaims=0;window.minefoxQAOriginalReclaim=window.Minefox.reclaimMemory;window.Minefox.reclaimMemory=async()=>{await window.minefoxQAOriginalReclaim();window.minefoxQAReclaims++;};gBrowser.removeTab(Array.from(gBrowser.tabs).find(t=>t._minefoxQAKind==='eligible'));")
+                wait_for('memory reclaim after a tab closes',lambda:driver.script('return window.minefoxQAReclaims;'),timeout=25)
+                driver.script('window.Minefox.reclaimMemory=window.minefoxQAOriginalReclaim;delete window.minefoxQAOriginalReclaim;')
+            require(driver.script("return document.getElementById('draft').value;")=='Keep this unsaved draft','Memory reclaim lost active form data')
+            return {'pause':result,'states':states,'restored':True,'draft_retained':True,'active_download_protected':True,'tab_close_reclaimed_memory':True}
 
         check('memory_saver_protects_and_restores_tabs',check_memory_saver)
 
@@ -785,12 +829,10 @@ def main():
         def check_cookie_cleanup():
             driver.navigate(fixture_url)
             driver.command('POST','/cookie',{'cookie':{'name':'minefox_cleanup_probe','value':'synthetic','path':'/','expiry':int(time.time())+86400}})
+            driver.open_minefox_settings()
+            driver.click('[id="setting-privacy.sanitize.sanitizeOnShutdown"]')
             with driver.chrome():
-                driver.script("window.Minefox.openSettings();")
-                node=driver.command('POST','/element',{'using':'css selector','value':'#setting-privacy\\.sanitize\\.sanitizeOnShutdown'})
-                driver.command('POST',f"/element/{node['element-6066-11e4-a52e-4f735466cecf']}/click",{})
                 require(driver.script("return Services.prefs.getBoolPref('privacy.sanitize.sanitizeOnShutdown');"),'Cleanup was not enabled')
-                driver.script("document.getElementById('minefox-settings').close();")
             driver.stop_session()
             driver.start(browser,run_directory/'legacy-imported-profile')
             driver.navigate(fixture_url)

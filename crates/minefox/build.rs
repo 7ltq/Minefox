@@ -3,7 +3,7 @@ fn main() {
     {
         let mut resource = winres::WindowsResource::new();
         resource.set("ProductName", "Minefox");
-        resource.set("FileDescription", "Minefox — Gecko desktop browser");
+        resource.set("FileDescription", "Minefox");
         resource.set("OriginalFilename", "Minefox.exe");
         resource.set("InternalName", "Minefox");
         resource.set("LegalCopyright", "Minefox contributors");

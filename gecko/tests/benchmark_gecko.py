@@ -74,10 +74,13 @@ def main():
     parser.add_argument('--output',type=Path,required=True)
     parser.add_argument('--samples',type=int,default=5)
     parser.add_argument('--idle-seconds',type=float,default=1)
+    parser.add_argument('--history-viewers',type=int,default=None,help='Override BFCache limit for a controlled comparison')
     args=parser.parse_args()
     browser=args.browser.resolve(strict=True); args.output.mkdir(parents=True,exist_ok=True)
     run=Path(tempfile.mkdtemp(prefix='benchmark-',dir=args.output)).resolve()
     profile=run/'profile';profile.mkdir()
+    if args.history_viewers is not None:
+        (profile/'user.js').write_text('user_pref("browser.sessionhistory.max_total_viewers", '+str(args.history_viewers)+');\n',encoding='utf-8')
     server=http.server.ThreadingHTTPServer(('127.0.0.1',0),FixtureHandler)
     thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
     fixture=f'http://127.0.0.1:{server.server_port}/fixture'

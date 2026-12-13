@@ -25,7 +25,8 @@ class NativeBrandingTests(unittest.TestCase):
             for name in brand.resource_names(output,16):
                 for language in brand.resource_languages(output,16,name):
                     version=brand.resource_bytes(output,16,name,language)
-                    self.assertIn('Minefox Gecko browser'.encode('utf-16le'),version)
+                    self.assertIn('FileDescription\x00\x00Minefox\x00'.encode('utf-16le'),version)
+                    self.assertNotIn('Gecko browser'.encode('utf-16le'),version)
                     self.assertNotIn('Firefox'.encode('utf-16le'),version)
             for name in brand.resource_names(SOURCE,24):
                 for language in brand.resource_languages(SOURCE,24,name):

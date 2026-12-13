@@ -21,7 +21,7 @@ import struct
 import tempfile
 import zipfile
 
-PATCHER_VERSION = 6
+PATCHER_VERSION = 7
 MANIFEST_RELATIVE = Path("minefox/frontend-manifest.json")
 ARCHIVES = ("omni.ja", "browser/omni.ja")
 EOCD = struct.Struct("<4s4H2LH")
@@ -33,6 +33,8 @@ BRAND_ASSETS = {"icon16.png", "icon32.png", "icon48.png", "icon64.png", "icon128
 BROWSER_CSS = "chrome/browser/skin/classic/browser/browser.css"
 BROWSER_DOCUMENT = "chrome/browser/content/browser/browser.xhtml"
 BROWSER_INIT = "chrome/browser/content/browser/browser-init.js"
+PREFERENCES_INIT = "chrome/browser/content/browser/preferences/preferences.js"
+PREFERENCES_CSS = "chrome/browser/skin/classic/browser/preferences/preferences.css"
 FRONTEND = Path(__file__).resolve().parents[1] / "frontend"
 BRANDING = FRONTEND.parent / "branding"
 MIDNIGHT_COLORS = {
@@ -266,7 +268,7 @@ def plan_archive(path: Path, relative: str, previous: dict | None) -> tuple[dict
                     changes[name] = new_data
                     entry_reports.append({"path": name, "original_sha256": sha256(data), "sha256": sha256(new_data)})
                 continue
-            if not (is_branding(name) or name in {"modules/AboutNewTab.sys.mjs", "modules/HomePage.sys.mjs", DARK_THEME, BROWSER_CSS, BROWSER_DOCUMENT, BROWSER_INIT}):
+            if not (is_branding(name) or name in {"modules/AboutNewTab.sys.mjs", "modules/HomePage.sys.mjs", DARK_THEME, BROWSER_CSS, BROWSER_DOCUMENT, BROWSER_INIT, PREFERENCES_INIT, PREFERENCES_CSS}):
                 continue
             data = archive.read(name)
             text = data.decode("utf-8")
@@ -274,7 +276,13 @@ def plan_archive(path: Path, relative: str, previous: dict | None) -> tuple[dict
                 raise PatchError(f"Unreviewed line endings in {relative}/{name}")
             if (MARKER in text or (is_branding(name) and "= Minefox" in text)) and not (previous and current_hash == previous.get("sha256")):
                 raise PatchError("Patched/partially patched archive has no matching frontend manifest")
-            if name == BROWSER_INIT:
+            if name == PREFERENCES_INIT:
+                script = (FRONTEND / "preferences.js").read_text(encoding="utf-8")
+                new_text = text if script in text else replace_once(text, 'function init_all() {', 'function init_all() {\n  initMinefoxPreferences();', name) + "\n" + script
+            elif name == PREFERENCES_CSS:
+                css = (FRONTEND / "preferences.css").read_text(encoding="utf-8")
+                new_text = text if css in text else text + "\n" + css
+            elif name == BROWSER_INIT:
                 script = (FRONTEND / "minefox.js").read_text(encoding="utf-8") + "\n" + (FRONTEND / "privacy.js").read_text(encoding="utf-8")
                 new_text = text if script in text else text + "\n" + script
             elif name == BROWSER_DOCUMENT:
@@ -297,7 +305,7 @@ def plan_archive(path: Path, relative: str, previous: dict | None) -> tuple[dict
                 changes[name] = new_data
                 entry_reports.append({"path": name, "original_sha256": sha256(data), "sha256": sha256(new_data)})
         if relative == "browser/omni.ja":
-            required = {"modules/AboutNewTab.sys.mjs", "modules/HomePage.sys.mjs", "localization/en-US/branding/brand.ftl", DARK_THEME, BROWSER_INIT}
+            required = {"modules/AboutNewTab.sys.mjs", "modules/HomePage.sys.mjs", "localization/en-US/branding/brand.ftl", DARK_THEME, BROWSER_INIT, PREFERENCES_INIT, PREFERENCES_CSS}
             if not required.issubset(names):
                 raise PatchError("Expected Firefox 162.0 frontend entries are missing")
         if not changes:

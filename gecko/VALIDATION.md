@@ -1,4 +1,14 @@
-# Minefox 0.15 validation
+# Minefox 0.16 validation
+
+Windows x64, 13 December 2026. Both Minefox.exe and MinefoxRuntime.exe expose FileDescription **Minefox**, ProductName Minefox and ProductVersion 0.16.0. Native resource tests verify that code sections, entry point and application manifests remain unchanged, and every application icon group is replaced.
+
+Sixteen isolated Gecko checks cover the native Privacy category and tab navigation, checkbox preference changes, adjustable cache/pause controls, vertical tabs, bundled signed uBlock Origin, synthetic cookie export/deletion, clean-shutdown cookie cleanup, signed extension persistence, page overrides and live Waterfox import. Clean-link copying preserves remaining query encoding and refuses privileged URLs. Native preferences screenshots were inspected. Native popup widgets cannot be captured reliably by headless Gecko: popup command activation is tested through native elements, not claimed as a physical desktop pointer test. The save-file picker is also not automated; its JSON backend is tested in a generated QA directory.
+
+Six Python resource/patcher tests, 47 Rust workspace tests, JavaScript syntax checks and launcher Clippy pass. RustSec reports zero known dependency vulnerabilities; the historical egui workspace retains an unmaintained-crate warning outside the shipped app graph. Current evidence: `qa-artifacts/minefox-0.16/integration-report.json`. Memory measurement conditions and limitations are in [PERFORMANCE.md](PERFORMANCE.md).
+
+These are frontend/resource changes on a pinned upstream engine, not a full native Gecko source fork. The derivative executable remains unsigned and the independent signed security updater remains unfinished. Fingerprinting options do not reproduce the full Tor/Mullvad Browser defenses. Personal profiles were not used for tests.
+
+## Historical 0.15 validation
 
 Validated 13 December 2026 on Windows x64. Sixteen Gecko integration checks pass, including the 0.14 checks below plus default signed uBlock Origin installation, own Settings controls, synthetic cookie JSON export, real cookie deletion and cleanup after a clean browser restart. The Settings screenshot was visually inspected. Cookie deletion was tested only in generated QA profiles; personal data was preserved. The native save picker itself was not automated; the same JSON-writing backend was exercised in a QA directory.
 

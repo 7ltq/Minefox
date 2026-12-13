@@ -1,4 +1,26 @@
-# Minefox 0.15: process and memory tradeoffs
+# Minefox 0.16: memory controls and measured limits
+
+Windows x64, 13 December 2026. Idle pausing now defaults to two minutes, with 1/2/5/10-minute options. The global back/forward document-cache limit defaults to two instead of Gecko's memory-derived limit (capped at eight). Users can select Automatic or Minimum memory. Existing explicit preferences are preserved. Closing tabs schedules one native memory-minimization pass after ten seconds of inactivity; this is cancellable/disableable and does not erase active page data. A single foreground tab no longer initializes the tab-saver download/session machinery each minute.
+
+Two sequential headless runs, each with a warm-up and two measured starts, used a 20-second settling interval and signed uBlock Origin. Metrics are **Windows process-tree private committed memory**, not resident RAM. Working-set sums in the raw reports double-count shared pages.
+
+| Fixture | Automatic cache | Two-page cache |
+| --- | ---: | ---: |
+| Median idle private commitment | 431.05 MiB | 444.72 MiB |
+| Thirteen tabs, twelve retaining 20 MiB each | 1,105.71 MiB | 1,111.00 MiB |
+| After pausing twelve background tabs | 456.55 MiB | 468.66 MiB |
+| Loaded / paused process count | 9 / 6 | 9 / 6 |
+| Median session/page-ready time | 4.5457 s | 5.1133 s |
+
+Pausing saved about **58%** in this synthetic fixture. These runs do not establish lower idle memory or a startup speedup from the cache limit. Startup remains variable and is slower here than the earlier 0.15 sample. No general browsing or cold-boot speed claim is made.
+
+A separate cacheable-history fixture navigates eight documents retaining 64 MiB each, in the order two-page / automatic / zero / automatic / two-page, within one warmed browser. It verifies actual back navigation: cached restoration works at two/automatic and is absent at zero. Results remain noisy even after native GC/CC without memory-pressure cache eviction: two-page incremental private commitment ranged from 250.95 to 741.63 MiB; automatic ranged from 576.15 to 590.48 MiB. This is insufficient to claim a stable total-memory reduction. The earlier run without GC/CC is retained as well. Fewer retained documents are a resource budget, not a guarantee that the allocator immediately returns all freed memory to Windows.
+
+Reproduce with `gecko/tests/benchmark_gecko.py` and `gecko/tests/benchmark_history_gecko.py`. Raw reports: `qa-artifacts/performance-0.16-auto`, `performance-0.16-low`, `performance-0.16-history`, and `performance-0.16-history-gc`. The exploratory `eight_history_pages` fields in the first two reports used the non-cacheable integration fixture and a minimization pass; do not use those fields as cache evidence. The dedicated history script uses cacheable headers and avoids cache-evicting minimization during measurement.
+
+Site isolation, sandboxing, signature verification, hardware acceleration and uBlock remain enabled. Process count is an implementation detail rather than a RAM target; desktop/GPU process counts can differ from headless measurements.
+
+## Historical Minefox 0.15: process and memory tradeoffs
 
 With uBlock Origin installed by default, this build is not universally lighter or faster than 0.14. Early one-second samples showed about 1 GiB private commitment, with substantial temporary allocations in the extension process. This regression is explicitly retained in the raw reports, not hidden.
 

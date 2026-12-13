@@ -2,17 +2,21 @@
 
 <img src="assets/minefox-master.png" width="96" alt="Minefox fox with mining helmet">
 
-## Version 0.15
+## Version 0.16
 
-Own English settings with Privacy, Performance and Network sections. Signed uBlock Origin is installed by default and remains user-disableable. Cookie deletion and JSON export, cookie rejection, opt-in cleanup on close, JavaScript blocking, fingerprinting resistance, letterboxing and WebRTC controls are available. Cookie exports contain session secrets: never share or commit them. Mullvad connection checking opens the official check site; Minefox does not control the VPN or provide Tor routing.
+Own English **Privacy** and **Tabs & appearance** categories live inside native `about:preferences`, using Gecko controls, search and navigation. Privacy is the first category with a blue accent and a dedicated toolbar button. The fox menu also uses native controls. Windows process descriptions now read simply **Minefox**.
+
+Signed uBlock Origin is installed by default and remains user-disableable. Cookie deletion and JSON export, cookie rejection, opt-in cleanup on close, JavaScript blocking, fingerprinting resistance, letterboxing, referrer and WebRTC controls are available. Cookie exports contain session secrets: never share or commit them. Mullvad connection checking opens the official check site; Minefox does not control the VPN or provide Tor routing.
+
+New tab tools copy links without known tracking parameters or copy every web tab link in the window. Layout controls expose native density, vertical tabs, tab width and previews. Idle pausing defaults to two minutes and is adjustable. Memory is reclaimed after closing tabs, with a ten-second debounce and an off switch. The back/forward document cache defaults to two pages, with Automatic and Minimum memory options; memory reclamation can release cached pages and require reloads. See [measurements](gecko/PERFORMANCE.md) and the [Waterfox comparison](gecko/WATERFOX.md).
 
 Idle process prelaunch is disabled while active site isolation and sandboxing remain enabled. The native toolbar uses Minefox charcoal/blue colors in normal browsing. Automation retains its visible warning colors.
 
-Current package: `dist/Minefox-0.15.0-windows-x64.zip`. The bundled uBlock XPI is hash-pinned; matching upstream source is included in `third-party-source/`. Own source, icon and full history remain in this repository. Historical 0.14 measurements below are not 0.15 benchmark claims.
+Current package: `dist/Minefox-0.16.0-windows-x64.zip`. The bundled uBlock XPI is hash-pinned; matching upstream source is included in `third-party-source/`. Own source, icon and full history remain in this repository.
 
 A Gecko browser for Windows with Firefox WebExtensions, Qwant search, an English interface and its own fox-and-mining-helmet identity.
 
-Extract the full package and start **Minefox.exe**. Keep the runtime folder next to it. Version 0.14 is packaged as `dist/Minefox-0.15.0-windows-x64.zip`.
+Extract the full package and start **Minefox.exe**. Keep the runtime folder next to it.
 
 The fox button opens Minefox controls: pause background tabs, enable automatic memory saving, use compact spacing, open privacy settings, import Waterfox data or check security releases. A tab's context menu includes **Keep this tab awake**. `Create-shortcut.bat` creates an own Start menu entry with the correct icon and Windows AppUserModelID. Use this entry when pinning Minefox.
 
@@ -20,7 +24,7 @@ The fox button opens Minefox controls: pause background tabs, enable automatic m
 
 - Qwant is the normal/private default search; all browser UI is English.
 - Own native executable name, Windows product metadata, application icon groups and taskbar identity.
-- Background tabs can pause after five idle minutes or on request. Active/pinned tabs, media/calls, active downloads, private tabs, filled forms and explicit keep-awake markers are protected.
+- Background tabs can pause after two idle minutes (adjustable) or on request. Active/pinned tabs, media/calls, active downloads, private tabs, filled forms and explicit keep-awake markers are protected.
 - No spare preallocated content processes, on-demand session restoration, disabled browser ML features and preserved Mozilla startup archive optimization.
 - Strict tracking protection, partitioned third-party cookies, fingerprinting protection, HTTPS-Only and Global Privacy Control. Suggestions, speculative connections, selected telemetry, studies and recommendations are off.
 - Site isolation, sandboxing, Safe Browsing, TLS checks and extension signatures stay enabled.
@@ -41,7 +45,7 @@ Extensions, passkeys, Local Storage and IndexedDB are not imported. Some sites r
 cargo test --locked --workspace
 cargo clippy --locked -p minefox --all-targets -- -D warnings
 python -m unittest discover -s gecko/scripts -p 'test_*.py' -v
-.\scripts\verify-gecko.ps1 -OutputDirectory qa-artifacts/minefox-0.14
+.\scripts\verify-gecko.ps1 -OutputDirectory qa-artifacts/minefox-0.16
 cargo audit
 .\scripts\package.ps1
 ~~~

@@ -1,0 +1,18 @@
+/* Native settings geometry, controls and theme. Only the Privacy entry is accented. */
+:root {
+  --color-accent-primary: light-dark(#245fa0, #93b4e7);
+  --color-accent-primary-hover: light-dark(#1d5089, #aec9ef);
+  --color-accent-primary-active: light-dark(#184474, #c0d5f3);
+}
+#category-MinefoxPrivacy {
+  color: var(--color-accent-primary);
+  font-weight: 600;
+  border-inline-start: 3px solid currentColor;
+}
+[id^="minefox-page-"] groupbox { margin-block: 0 24px; }
+[id^="minefox-page-"] groupbox h2 { margin-block: 0 12px; }
+[id^="minefox-page-"] .description { margin-block: 8px; }
+[id^="minefox-page-"] button { margin-inline-start: 0; }
+@media (forced-colors: active) {
+  #category-MinefoxPrivacy { color: LinkText; }
+}
