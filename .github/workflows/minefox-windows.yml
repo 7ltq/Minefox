@@ -35,7 +35,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cargo clippy --locked -p minefox --all-targets -- -D warnings
       - name: Verify update signatures and metadata validation
-        run: node --test gecko/tests/updater.test.cjs
+        run: node --test gecko/tests/updater*.test.cjs
       - name: Build from pinned Mozilla runtime
         run: .\scripts\build-gecko.ps1
       - name: Verify resources and native product identity
@@ -46,6 +46,8 @@ jobs:
           cargo audit
       - name: Test isolated Gecko and signed extensions
         run: .\scripts\verify-gecko.ps1
+      - name: Verify profile-backed home and protected image encoding
+        run: python gecko/tests/home_state_gecko.py --browser dist/Minefox/runtime/MinefoxRuntime.exe --driver .tools/gecko/driver/geckodriver.exe --output qa-artifacts/home-state-ci
       - name: Package and verify every ZIP entry
         run: .\scripts\package.ps1
       - name: Build Windows installer

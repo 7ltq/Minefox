@@ -1,25 +1,25 @@
 /* Minefox browser chrome. Native controls, extension buttons and focus remain. */
 :root[minefox]:not([remotecontrol]) #navigator-toolbox,
-:root[minefox]:not([remotecontrol]) #TabsToolbar { background: #18191d !important; color: #e9edf5 !important; }
-:root[minefox]:not([remotecontrol]) #nav-bar { background: #20232a !important; color: #e9edf5 !important; }
-:root[minefox]:not([remotecontrol]) .tab-background[selected] { background: #29394e !important; }
-:root[minefox]:not([remotecontrol]) #urlbar-background { background: #111318 !important; border-color: #343c4a !important; }
+:root[minefox]:not([remotecontrol]) #TabsToolbar { background: #000000 !important; color: #e9edf5 !important; }
+:root[minefox]:not([remotecontrol]) #nav-bar { background: #000000 !important; color: #e9edf5 !important; }
+:root[minefox]:not([remotecontrol]) .tab-background[selected] { background: #25272d !important; }
+:root[minefox]:not([remotecontrol]) #urlbar-background { background: #080808 !important; border-color: #343c4a !important; }
 #minefox-button .toolbarbutton-icon { width: 20px; height: 20px; padding: 0; }
 :root[minefox] .tabbrowser-tab[discarded] { opacity: .65; }
 /* Built-in themes use Firefox's static palette instead of WebExtension colors.
    Scope this palette to our selected default; custom themes keep their colors. */
 :root[minefox][theme-effective-id="firefox-compact-dark@mozilla.org"] {
-  --toolbox-bgcolor: #18191d;
+  --toolbox-bgcolor: #000000;
   --toolbox-textcolor: #abb3c2;
-  --toolbar-bgcolor: #1e2026;
+  --toolbar-bgcolor: #000000;
   --toolbar-color: #e9edf5;
-  --toolbar-field-background-color: #111318;
+  --toolbar-field-background-color: #080808;
   --toolbar-field-color: #e9edf5;
   --toolbar-field-border-color: #30343e;
-  --toolbar-field-focus-background-color: #14171d;
+  --toolbar-field-focus-background-color: #080808;
   --toolbar-field-focus-color: #edf2fb;
   --toolbar-field-focus-border-color: #93b4e7;
-  --tab-selected-bgcolor: #2d3f57;
+  --tab-selected-bgcolor: #25272d;
   --tab-selected-textcolor: #edf2fb;
   --arrowpanel-background: #20232b;
   --arrowpanel-color: #e9edf5;
@@ -62,3 +62,5 @@
 #appMenu-fxa-get-firefox-button { display: none !important; }
 
 #minefox-button[update-available="true"]{box-shadow:inset 0 -3px #93b4e7}
+
+:root[minefox]:not([remotecontrol]) #toolbar-menubar,:root[minefox]:not([remotecontrol]) #PersonalToolbar{background:#000!important;color:#e9edf5!important}

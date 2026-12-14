@@ -164,6 +164,19 @@ function initMinefoxPreferences() {
   const releaseStatus = status(updates, 'minefox-release-status');
   action(updates, 'Check for updates', 'minefox-check-release', async () => { await state().checkMinefoxUpdates(); releaseStatus.textContent = state().updater.status; }, releaseStatus);
   note(updates, 'Checks once a day after startup. Downloads are verified before installation.');
+  const websiteColors = group(tabs, 'Website colors');
+  const websiteSwitch = xul('checkbox', {label:'Enable Dark Reader'});
+  websiteColors.append(websiteSwitch);
+  const websiteStatus = status(websiteColors, 'minefox-website-color-status');
+  const refreshWebsiteColors = async () => { const addon = await AddonManager.getAddonByID('addon@darkreader.org'); websiteSwitch.checked = !!addon?.isActive; websiteSwitch.disabled = !addon; };
+  websiteSwitch.addEventListener('command', async () => {
+    try { const addon = await AddonManager.getAddonByID('addon@darkreader.org'); if(websiteSwitch.checked) await addon.enable(); else await addon.disable(); }
+    catch { websiteStatus.textContent = 'Website colors could not be changed.'; }
+    await refreshWebsiteColors();
+  });
+  refreshWebsiteColors();
+  action(websiteColors, 'Website color settings…', 'minefox-website-color-settings', () => state().openWebsiteColors(), websiteStatus);
+  note(websiteColors, 'Black backgrounds are on by default. Use the Dark Reader toolbar button to turn the effect off for an individual website. Images and videos keep their colors.');
   const appearance = group(tabs, 'Browser layout');
   choice(appearance, 'Interface density', 'browser.uidensity', [[0, 'Normal'], [1, 'Compact'], [2, 'Touch']]);
   toggle(appearance, 'Use vertical tabs', 'sidebar.verticalTabs');
@@ -172,6 +185,8 @@ function initMinefoxPreferences() {
   const memory = group(tabs, 'Memory saver');
   toggle(memory, 'Automatically pause idle tabs', 'minefox.memorySaver.enabled');
   toggle(memory, 'Reclaim unused memory after closing tabs', 'minefox.memorySaver.reclaimOnClose');
+  choice(memory, 'Processes per website', 'dom.ipc.processCount.webIsolated', [[1, 'Low memory (1)'], [4, 'More parallel tabs (4)']]);
+  note(memory, 'The low-memory setting reduces parallelism for tabs from the same website. Different websites stay isolated.');
   choice(memory, 'Pause after', 'minefox.memorySaver.delayMinutes', [[1, '1 minute'], [2, '2 minutes'], [5, '5 minutes'], [10, '10 minutes']]);
   choice(memory, 'Cached pages in back/forward history', 'browser.sessionhistory.max_total_viewers', [[-1, 'Automatic'], [2, 'Low memory (2 pages)'], [0, 'Minimum memory (reload pages)']]);
   note(memory, 'Reclaiming memory can release cached pages. Going back may reload a page. Active tabs, media, downloads, filled forms and pinned tabs stay awake.');

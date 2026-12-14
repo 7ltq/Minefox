@@ -1,4 +1,26 @@
-# Minefox 0.16: memory controls and measured limits
+# 14 December 2026: controlled process-budget comparison
+
+Two sequential isolated runs used the same Minefox 0.19.0 binary, bundled signed uBlock Origin, one warm-up and two measured starts, with 20 seconds to settle. The comparison overrides only `dom.ipc.processCount.webIsolated=1` and `dom.ipc.keepProcessesAlive.privilegedabout=0`. It does not measure newer features being developed after 0.19.0, including Dark Reader. Other development work was running on the PC, and these small samples do not establish a general startup-speed change.
+
+Memory below is summed Windows process-tree **private commitment**, not physically resident RAM. Working-set sums in the raw reports double-count shared pages. Starts use a warm filesystem cache and include the WebDriver session plus the first local page; they are not desktop cold starts.
+
+| Fixture | 0.19 defaults | Lower per-site process budget |
+| --- | ---: | ---: |
+| Median idle private commitment | 435.58 MiB | 416.71 MiB |
+| Idle process count | 6 | 5 |
+| Thirteen same-site fixture tabs, twelve retaining 20 MiB each | 987.96 MiB | 903.60 MiB |
+| Loaded process count | 9 | 5 |
+| After pausing twelve background tabs | 400.00 MiB | 377.06 MiB |
+| Paused process count | 6 | 5 |
+| Median session/page-ready time | 2.5407 s | 2.6349 s |
+
+The controlled idle sample used about 4.3% less private commitment, and the same-site loaded fixture about 8.5% less. This is a per-site process budget: tabs belonging to the same site can share a content process, reducing overhead and same-site parallelism. Distinct sites still require isolated processes, so these process counts are not a promise for arbitrary browsing. Desktop mode can also require GPU and other processes absent from this headless measurement.
+
+A separate local probe verified Fission enabled, content sandbox level 9, the budget preferences applied, and successful page/script responses. Two `127.0.0.1` tabs shared one web-isolated PID while `localhost` used a different PID and remote type. Media utility/RDD isolation, extension separation and signature enforcement were not disabled.
+
+Reproduce the two runs with `gecko/tests/benchmark_gecko.py --samples 2 --idle-seconds 20`, first with default preferences, then with `--preference dom.ipc.processCount.webIsolated=1 --preference dom.ipc.keepProcessesAlive.privilegedabout=0`. Raw reports: `qa-artifacts/performance-0.19-baseline/benchmark.json`, `qa-artifacts/performance-0.19-sitebudget/benchmark.json`, and `qa-artifacts/performance-0.19-sitebudget/isolation.json`. Generated QA profiles were separate from personal browser profiles. Final-release measurements must be repeated after any additional default extension or feature changes.
+
+## Historical Minefox 0.16: memory controls and measured limits
 
 Windows x64, 13 December 2026. Idle pausing now defaults to two minutes, with 1/2/5/10-minute options. The global back/forward document-cache limit defaults to two instead of Gecko's memory-derived limit (capped at eight). Users can select Automatic or Minimum memory. Existing explicit preferences are preserved. Closing tabs schedules one native memory-minimization pass after ten seconds of inactivity; this is cancellable/disableable and does not erase active page data. A single foreground tab no longer initializes the tab-saver download/session machinery each minute.
 

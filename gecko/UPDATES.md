@@ -1,6 +1,6 @@
 # Minefox updates
 
-Installed Windows copies check the Minefox preview channel once a day, 30 seconds after opening a browser window. No separate updater process stays running. The check can be disabled under Settings → Tabs and browsing → Minefox updates. The Minefox toolbar menu also offers a manual check and displays the result.
+Installed Windows copies check the Minefox preview channel once a day, starting 30 seconds after opening a browser window, with a lightweight hourly timer for long-running windows. No separate updater process stays running. The check can be disabled under Settings → Tabs and browsing → Minefox updates. The Minefox toolbar menu also offers a manual check and displays the result.
 
 A newer release marks the Minefox toolbar button. Download and installation require confirmation. Portable copies continue to use release ZIPs. Older Minefox releases need the new installer once to obtain this updater.
 
@@ -20,4 +20,6 @@ Publish that file as the `update.json` asset of the `update-channel` release. Re
 
 The private key is encrypted with Windows DPAPI for the current user at `%LOCALAPPDATA%\MinefoxRelease\update-key.dpapi`, outside build caches and Git. Preserve this file and the Windows user profile needed to decrypt it. It is not included in packages or CI. The committed `gecko/frontend/update-key.json` is public. Do not generate a replacement key casually: existing clients trust the original.
 
-Nine Node tests cover signed valid/invalid envelopes, tampering, expiry, destination, schema and limits. Gecko integration verifies initialization and rejection, and the optional `MINEFOX_QA_UPDATE_FIXTURE` / `MINEFOX_QA_UPDATE_INSTALLER` fixtures exercise the production key and actual installer hash without executing it. Installation/uninstallation is checked separately by the clean Windows CI job.
+Fifteen Node tests cover signed valid/invalid envelopes, tampering, expiry, destination, schema and limits. Gecko integration verifies initialization and rejection, and the optional `MINEFOX_QA_UPDATE_FIXTURE` / `MINEFOX_QA_UPDATE_INSTALLER` fixtures exercise the production key and actual installer hash without executing it. Installation/uninstallation is checked separately by the clean Windows CI job.
+
+Downloads use separate UUID paths and active markers for concurrent windows. Only old, inactive cache files are pruned. If Minefox exits while setup runs, a marked file may be retained rather than risking deletion of an active installer. Successful checks are throttled daily; failures retry after an hour.

@@ -41,7 +41,7 @@ def package(directory, output):
 
     source_roots = ('gecko', 'crates', 'scripts', 'assets', 'docs', 'installer', '.github')
     allowed = {'.py', '.rs', '.toml', '.lock', '.json', '.ini', '.html', '.css', '.js',
-               '.cjs', '.png', '.ico', '.svg', '.md', '.txt', '.ps1', '.bat', '.yml', '.yaml', '.iss'}
+               '.cjs', '.mjs', '.png', '.ico', '.svg', '.md', '.txt', '.ps1', '.bat', '.yml', '.yaml', '.iss'}
     for folder in source_roots:
         for path in sorted((ROOT / folder).rglob('*')):
             if (not path.is_file() or path.suffix not in allowed

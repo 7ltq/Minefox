@@ -63,15 +63,70 @@
 })();
 
 
+// Only the packaged homepage receives this profile-scoped actor bridge.
+(() => {
+  const pending = new Map(), listeners = new Set();
+  let sequence = 0, writing = 0;
+  document.documentElement.dataset.homeSaving = 'false';
+  const legacy = {};
+  try { legacy.appearance = JSON.parse(localStorage.getItem('minefox.home.appearance.v1') || 'null'); } catch {}
+  try { legacy.favorites = JSON.parse(localStorage.getItem('minefox.favorites.v1') || '[]'); } catch {}
+  const store = window.MinefoxHomeStore = {
+    available: false,
+    state: { appearance: legacy.appearance || {}, favorites: legacy.favorites || [] },
+    subscribe(callback) { listeners.add(callback); return () => listeners.delete(callback); },
+    request(action, data = {}) {
+      const promise = new Promise((resolve,reject) => {
+        const id = String(++sequence);
+        const timer = window.setTimeout(() => { pending.delete(id); reject(Error('New Tab storage did not respond.')); }, 5000);
+        pending.set(id, { resolve, reject, timer });
+        document.dispatchEvent(new CustomEvent('MinefoxHomeRequest', { detail: JSON.stringify({ id, action, ...data }), bubbles: true }));
+      });
+      if (action !== 'read') {
+        writing++; document.documentElement.dataset.homeSaving = 'true';
+        const finish = () => { writing--; document.documentElement.dataset.homeSaving = writing ? 'true' : 'false'; };
+        promise.then(finish, finish);
+      }
+      return promise;
+    },
+  };
+  window.addEventListener('MinefoxHomeResponse', event => {
+    if (typeof event.detail !== 'string' || event.detail.length > 3500000) return;
+    let result; try { result = JSON.parse(event.detail); } catch { return; }
+    if (result.state) {
+      store.available = true; store.state = result.state;
+      for (const listener of listeners) listener(result.state);
+    }
+    if (!result.id || !pending.has(result.id)) return;
+    const request = pending.get(result.id); pending.delete(result.id); window.clearTimeout(request.timer);
+    if (result.error) request.reject(Error(result.error)); else request.resolve(result.state);
+  });
+  document.documentElement.dataset.homeReady = 'false';
+  document.getElementById('customize').disabled = true;
+  store.ready = store.request('read', { legacy }).catch(() => store.state).then(state => {
+    document.documentElement.dataset.homeStorage = store.available ? 'profile' : 'local';
+    document.documentElement.dataset.homeReady = 'true';
+    document.getElementById('customize').disabled = false;
+    return state;
+  });
+})();
+
 // Favorites stay in this browser profile; no remote icons or sync requests.
 (() => {
+  const store = window.MinefoxHomeStore;
   const KEY = 'minefox.favorites.v1', grid = document.getElementById('favorites');
   const dialog = document.getElementById('favorite-dialog'), form = document.getElementById('favorite-form');
   const list = document.getElementById('favorite-list'), error = document.getElementById('favorite-error');
   const safeURL = value => { const url = new URL(value); if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password) throw Error(); return url.href; };
   let favorites = [];
   try { const raw = JSON.parse(localStorage.getItem(KEY) || '[]'); if (Array.isArray(raw)) favorites = raw.filter(item => { try { return typeof item.label === 'string' && item.label.trim() && item.label.length <= 36 && item.url.length <= 8192 && safeURL(item.url); } catch { return false; } }).slice(0,8); } catch {}
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(favorites)); } catch { error.textContent = 'Favorites cannot be saved permanently in this window.'; error.hidden = false; } };
+  const save = async () => {
+    try {
+      if (store.available) await store.request('favorites', { favorites });
+      else localStorage.setItem(KEY, JSON.stringify(favorites));
+      return true;
+    } catch { error.textContent = 'Shortcuts could not be saved.'; error.hidden = false; return false; }
+  };
   const render = () => {
     grid.replaceChildren(); list.replaceChildren(); grid.hidden = favorites.length === 0;
     favorites.forEach((favorite,index) => {
@@ -80,12 +135,12 @@
       const label = document.createElement('span'); label.className='label'; label.textContent=favorite.label; a.append(letter,label); grid.append(a);
       const row=document.createElement('div'), text=document.createElement('span'), remove=document.createElement('button'); text.textContent=favorite.label;
       remove.type='button'; remove.textContent='×'; remove.setAttribute('aria-label',favorite.label+' — remove');
-      remove.addEventListener('click',()=>{ favorites.splice(index,1);save();render(); }); row.append(text,remove);list.append(row);
+      remove.addEventListener('click',async()=>{ favorites.splice(index,1);render();await save(); }); row.append(text,remove);list.append(row);
     });
   };
   document.getElementById('manage-favorites').addEventListener('click',()=>{ document.getElementById('customize-panel').close();error.hidden=true;render();dialog.showModal(); });
   document.getElementById('close-dialog').addEventListener('click',()=>dialog.close());
-  form.addEventListener('submit',event=>{
+  form.addEventListener('submit',async event=>{
     event.preventDefault(); error.hidden=true; const data=new FormData(form),label=String(data.get('label')).trim(),address=String(data.get('address')).trim();
     try {
       if (!label || label.length>36 || address.length>8192 || /[\u0000-\u0020\u007f\\]/u.test(address)) throw Error();
@@ -93,14 +148,17 @@
       const url=safeURL(/^https?:\/\//i.test(address)?address:'https://'+address);
       if(favorites.length>=8) { error.textContent='You can save up to eight favorites.';error.hidden=false;return; }
       if(favorites.some(item=>item.url===url)){error.textContent='This website is already saved.';error.hidden=false;return;}
-      favorites.push({label,url});save();render();form.reset();dialog.close();
+      favorites.push({label,url});if (!await save()) return;render();form.reset();dialog.close();
     } catch { error.textContent='Enter a name and a valid web address.';error.hidden=false; }
   });
+  store.subscribe(state => { favorites = state.favorites || []; render(); });
+  store.ready.then(state => { favorites = state.favorites || []; render(); });
   render();
 })();
 
-// New-tab appearance uses ordinary, profile-local storage; no privileged bridge.
+// New-tab appearance is stored in the browser profile, independent of install path.
 (() => {
+  const store = window.MinefoxHomeStore;
   const KEY = 'minefox.home.appearance.v1';
   const defaults = { background: 'midnight', position: 'center', logo: true, search: true, shortcuts: true, wallpaper: '' };
   const colors = new Set(['midnight', 'ash', 'ocean', 'dusk']);
@@ -125,10 +183,16 @@
     root.toggleAttribute('has-wallpaper', !!settings.wallpaper);
     document.getElementById('remove-wallpaper').disabled = !settings.wallpaper;
   };
-  const save = () => {
+  let pendingSave = Promise.resolve();
+  const save = (changes = settings) => {
     apply();
-    try { localStorage.setItem(KEY, JSON.stringify(settings)); status.textContent = ''; }
-    catch { status.textContent = 'Changes apply in this tab, but could not be saved in this window.'; }
+    if (store.available) {
+      const appearance = { ...changes }; if (appearance.wallpaper) delete appearance.wallpaper;
+      pendingSave = store.request('appearance', { appearance }).then(() => { status.textContent = ''; }).catch(() => { status.textContent = 'Changes could not be saved. Try again.'; });
+    } else {
+      try { localStorage.setItem(KEY, JSON.stringify(settings)); status.textContent = 'These changes are saved for this browser location only.'; }
+      catch { status.textContent = 'Changes apply in this tab, but could not be saved.'; }
+    }
   };
   const syncControls = () => {
     for (const radio of panel.querySelectorAll('[name="background"]')) radio.checked = radio.value === settings.background;
@@ -140,24 +204,25 @@
     for (const key of ['logo','search','shortcuts']) document.getElementById('show-'+key).checked = settings[key];
   };
   document.getElementById('customize').addEventListener('click', () => { syncControls(); panel.showModal(); });
-  document.getElementById('close-customize').addEventListener('click', () => panel.close());
+  document.getElementById('close-customize').addEventListener('click', async () => { await pendingSave; panel.close(); });
   panel.addEventListener('change', event => {
     const node = event.target;
-    if (node.name === 'background' && colors.has(node.value)) { settings.background = node.value; settings.wallpaper = ''; }
-    else if (node.id === 'home-position') settings.position = node.value;
+    let changes;
+    if (node.name === 'background' && colors.has(node.value)) { settings.background = node.value; settings.wallpaper = ''; changes = { background: node.value, wallpaper: '' }; }
+    else if (node.id === 'home-position') { settings.position = node.value; changes = { position: node.value }; }
     else {
       const key = node.id.replace('show-', '');
       if (!['logo','search','shortcuts'].includes(key)) return;
-      settings[key] = node.checked;
+      settings[key] = node.checked; changes = { [key]: node.checked };
     }
-    save();
+    save(changes);
   });
   for (const id of ['custom-color','custom-color-hex','color-eyedropper']) {
     document.getElementById(id).addEventListener('input', event => {
       const value = event.target.value.trim();
       event.target.setCustomValidity(/^#[0-9a-f]{6}$/i.test(value) ? '' : 'Enter a six-digit HEX color, such as #18191d.');
       if (!/^#[0-9a-f]{6}$/i.test(value)) return;
-      settings.background = value.toLowerCase(); settings.wallpaper = ''; save();
+      settings.background = value.toLowerCase(); settings.wallpaper = ''; save({ background: settings.background, wallpaper: '' });
       for (const control of ['custom-color','custom-color-hex','color-eyedropper']) { document.getElementById(control).value = settings.background; document.getElementById(control).title = settings.background; }
       for (const radio of panel.querySelectorAll('[name=background]')) radio.checked = false;
     });
@@ -166,24 +231,31 @@
   document.getElementById('choose-wallpaper').addEventListener('click', () => upload.click());
   upload.addEventListener('change', async () => {
     const file = upload.files[0]; if (!file) return;
-    let url;
     try {
       if (!['image/png','image/jpeg','image/webp'].includes(file.type) || file.size > 8*1024*1024) throw Error('Choose a PNG, JPEG or WebP image smaller than 8 MB.');
-      url = URL.createObjectURL(file);
-      const image = new Image(); image.src = url; await image.decode();
-      if (!image.naturalWidth || image.naturalWidth*image.naturalHeight > 24000000) throw Error('Choose an image with fewer than 24 million pixels.');
-      const scale = Math.min(1,1920/image.naturalWidth,1080/image.naturalHeight);
-      const canvas = document.createElement('canvas');
-      canvas.width = Math.max(1, Math.round(image.naturalWidth*scale)); canvas.height = Math.max(1, Math.round(image.naturalHeight*scale));
-      const context = canvas.getContext('2d'); context.fillStyle = '#18191d'; context.fillRect(0,0,canvas.width,canvas.height); context.drawImage(image,0,0,canvas.width,canvas.height);
-      const encoded = canvas.toDataURL('image/jpeg', 0.82);
-      if (encoded.length >= 2800000) throw Error('This image is too large to save. Choose a simpler image.');
-      settings.wallpaper = encoded; save();
-      canvas.width = canvas.height = 1;
+      if (!store.available) throw Error('Restart Minefox before choosing a wallpaper.');
+      // Pass original raster bytes. Canvas extraction is deliberately avoided:
+      // fingerprinting protection may replace extracted pixels with noise.
+      const image = await new Promise((resolve,reject) => {
+        const reader = new FileReader(); reader.onload = () => resolve(reader.result); reader.onerror = reject; reader.readAsDataURL(file);
+      });
+      await store.request('wallpaper', { image }); status.textContent = '';
     } catch (error) { status.textContent = error.message || 'This image could not be opened.'; }
-    finally { if (url) URL.revokeObjectURL(url); upload.value = ''; }
+    finally { upload.value = ''; }
   });
-  document.getElementById('remove-wallpaper').addEventListener('click', () => { settings.wallpaper = ''; save(); });
-  document.getElementById('reset-appearance').addEventListener('click', () => { settings = { ...defaults }; save(); syncControls(); });
+  document.getElementById('remove-wallpaper').addEventListener('click', () => { settings.wallpaper = ''; save({ wallpaper: '' }); });
+  document.getElementById('reset-appearance').addEventListener('click', async () => {
+    if (store.available) {
+      try { pendingSave = store.request('resetAppearance'); await pendingSave; status.textContent = ''; }
+      catch { status.textContent = 'Defaults could not be restored. Your saved data was kept.'; }
+    } else { settings = { ...defaults }; save(); syncControls(); }
+  });
+  const update = state => {
+    settings = { ...defaults, ...state.appearance };
+    apply(); syncControls();
+    status.textContent = state.storageError || '';
+  };
+  store.subscribe(update);
+  store.ready.then(update);
   apply();
 })();

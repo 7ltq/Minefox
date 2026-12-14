@@ -55,6 +55,7 @@ CHECK_NAMES = (
     "native_browser_import_assistant",
     "automatic_login_launch_disabled",
     "signed_updater_initialized",
+    "signed_website_dark_mode",
 )
 
 
@@ -403,6 +404,11 @@ def main():
     profile = (run_directory / "qa-profile").resolve()
     profile.mkdir()
     require(profile.is_relative_to(output), "QA profile escaped the output directory")
+    dark_storage=profile/'browser-extension-data/addon@darkreader.org/storage.js'
+    dark_storage.parent.mkdir(parents=True)
+    dark_storage.write_text(json.dumps({'schemeVersion':2,'enabled':True,'enabledByDefault':True,'disabledFor':['/^file:/'],'syncSettings':False,'syncSitesFixes':False,'fetchNews':False,'changeBrowserTheme':False,'enableForPDF':False,'theme':{'mode':1,'darkSchemeBackgroundColor':'#000000','darkSchemeTextColor':'#e8e8e8'}}),encoding='utf-8')
+    (profile/'minefox-dark-mode-seeded.json').write_text('{"version":1}',encoding='utf-8')
+
     screenshots = run_directory / "screenshots"
     screenshots.mkdir()
     report_path = output / "integration-report.json"
@@ -520,7 +526,7 @@ def main():
             require(theme and theme.get('isActive'), f'Minefox default dark theme is not active: {theme}')
             with driver.chrome():
                 theme['colors'] = driver.script("const root=getComputedStyle(document.documentElement);return {toolbar:root.getPropertyValue('--toolbar-bgcolor').trim(),frame:root.getPropertyValue('--toolbox-bgcolor').trim()};")
-            require(theme['colors'] == {'toolbar':'#1e2026','frame':'#18191d'}, f'Minefox theme colors were not applied: {theme}')
+            require(theme['colors'] == {'toolbar':'#000000','frame':'#000000'}, f'Minefox theme colors were not applied: {theme}')
             appearance = driver.script("return {background:getComputedStyle(document.documentElement).getPropertyValue('--background').trim(), icon:document.querySelector('.fox-mark')?.getAttribute('src'), iconWidth:document.querySelector('.fox-mark')?.naturalWidth};")
             require(appearance["background"] == "#18191d" and appearance["icon"] == "browser-icon.png" and appearance["iconWidth"] == 512, f"Minefox theme/icon did not load: {appearance}")
             baseline_home.update(details)
@@ -552,6 +558,7 @@ def main():
             require(driver.script("return !document.getElementById('favorite-error').hidden && document.getElementById('favorites').hidden;"), 'Favorite accepted a non-web scheme')
             driver.script("document.getElementById('close-dialog').click();")
             driver.command('POST','/window/rect',{'width':1280,'height':900})
+            wait_for('home state', lambda:driver.script("return document.documentElement.dataset.homeReady==='true';"))
             driver.click('#customize')
             driver.click('[name="background"][value="ocean"]')
             driver.click('#show-logo')
@@ -560,12 +567,14 @@ def main():
             driver.navigate(driver.current_url())
             saved=driver.script("return {background:document.documentElement.dataset.background,logo:document.documentElement.dataset.logo,position:document.documentElement.dataset.position};")
             require(saved=={'background':'ocean','logo':'off','position':'top'},f'New-tab appearance did not persist: {saved}')
+            wait_for('home state', lambda:driver.script("return document.documentElement.dataset.homeReady==='true';"))
             driver.click('#customize')
             driver.script("const e=document.getElementById('custom-color-hex');e.value='#124578';e.dispatchEvent(new Event('input',{bubbles:true}));")
             require(driver.script("return getComputedStyle(document.documentElement).getPropertyValue('--background').trim();")=='#124578','Custom color was not applied')
             driver.click('#close-customize')
             driver.navigate(driver.current_url())
             require(driver.script("return document.documentElement.dataset.background;")=='#124578','Custom HEX color was not retained')
+            wait_for('home state', lambda:driver.script("return document.documentElement.dataset.homeReady==='true';"))
             driver.click('#customize')
             geometry=driver.script("const e=document.getElementById('show-logo'),s=getComputedStyle(e),k=getComputedStyle(e,'::before');return {padding:s.padding,height:e.getBoundingClientRect().height,knob:k.height,top:k.top,close:getComputedStyle(document.getElementById('close-customize')).fontSize,eyedropper:document.getElementById('color-eyedropper').hasAttribute('eyedropper')};")
             require(geometry=={'padding':'0px','height':20,'knob':'14px','top':'2px','close':'24px','eyedropper':True},f'Customization controls have wrong geometry: {geometry}')
@@ -581,6 +590,33 @@ def main():
             return {"customization_persisted":True,"local_wallpaper":True,"method": details["method"], "search_action": details["action"], "query_field": details["queryField"], "links": details["links"]}
 
         check("minimal_home_search_and_favorites", check_home_form)
+        def check_website_dark_mode():
+            addon=wait_for('signed website color extension',lambda:driver.addon_state('addon@darkreader.org'),lambda a:isinstance(a,dict) and a.get('isActive'))
+            require(addon['signedState']>=addon['signedThreshold'] and not addon['temporarilyInstalled'],'Website colors extension is not signed')
+            with driver.chrome():
+                options=driver.script("const {ExtensionParent}=ChromeUtils.importESModule('resource://gre/modules/ExtensionParent.sys.mjs');return ExtensionParent.GlobalManager.getExtension('addon@darkreader.org').baseURI.resolve('ui/options/index.html');")
+                engine=driver.script("return {customIcon:Services.prefs.getBoolPref('browser.shell.customIcon.enabled'),parentBinary:Services.prefs.getBoolPref('dom.ipc.alwaysUseParentBinary'),nativeUpdates:Services.policies.isAllowed('appUpdate'),siteProcesses:Services.prefs.getIntPref('dom.ipc.processCount.webIsolated')};")
+            require(engine=={'customIcon':False,'parentBinary':False,'nativeUpdates':False,'siteProcesses':1},f'Browser native guard defaults incorrect: {engine}')
+            driver.navigate(options)
+            data=driver.script("const done=arguments[arguments.length-1];browser.runtime.sendMessage({type:'ui-bg-get-data'}).then(done,e=>done({error:String(e)}));",asynchronous=True)
+            settings=data.get('data',data).get('settings',{})
+            require(settings.get('theme',{}).get('darkSchemeBackgroundColor')=='#000000' and settings.get('syncSettings') is False and settings.get('fetchNews') is False,f'Website color defaults not loaded: {settings}')
+            driver.navigate(fixture_url)
+            wait_for('dark website CSS',lambda:driver.script("return !!document.querySelector('style.darkreader');"))
+            color=driver.script("return getComputedStyle(document.body).backgroundColor;")
+            require(color not in ['rgb(255, 255, 255)','rgba(0, 0, 0, 0)'],f'Website was not darkened: {color}')
+            driver.navigate(options)
+            driver.script("const done=arguments[arguments.length-1];browser.runtime.sendMessage({type:'ui-bg-change-settings',data:{disabledFor:['/^file:/','127.0.0.1']}}).then(()=>done(true),e=>done({error:String(e)}));",asynchronous=True)
+            driver.navigate(fixture_url)
+            time.sleep(0.5)
+            require(not driver.script("return !!document.querySelector('style.darkreader');"),'Per-site dark-mode exception not applied')
+            driver.navigate(options)
+            driver.script("const done=arguments[arguments.length-1];browser.runtime.sendMessage({type:'ui-bg-change-settings',data:{disabledFor:['/^file:/']}}).then(()=>done(true));",asynchronous=True)
+            driver.navigate(fixture_url)
+            wait_for('restored dark website CSS',lambda:driver.script("return !!document.querySelector('style.darkreader');"))
+            return {'signed':True,'black_default':True,'per_site_toggle':True,'native_guards':engine}
+        check('signed_website_dark_mode',check_website_dark_mode)
+
 
         def check_privacy_settings():
             addon=wait_for('bundled signed uBlock Origin',lambda:driver.addon_state('uBlock0@raymondhill.net'),lambda v:isinstance(v,dict) and v.get('isActive'))
@@ -916,6 +952,8 @@ def main():
                 values['local_signed_installer']=positive
             return values
         check('signed_updater_initialized',check_updater)
+
+
 
 
         report["status"] = "passed"

@@ -11,6 +11,7 @@ use std::{
     process::{Command, ExitCode},
 };
 
+mod dark_mode;
 mod first_run;
 mod waterfox;
 
@@ -233,6 +234,7 @@ fn run() -> Result<(), String> {
         native_import = outcome.native_import;
     }
     fs::create_dir_all(&profile).map_err(|error| format!("Cannot create your profile: {error}"))?;
+    dark_mode::seed(&profile)?;
     let mut browser = Command::new(runtime.join("MinefoxRuntime.exe"));
     browser
         .args(browser_arguments(&runtime, &profile, &options))

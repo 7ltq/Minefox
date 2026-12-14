@@ -1,0 +1,8 @@
+{
+  "id": "addon@darkreader.org",
+  "version": "4.9.137",
+  "url": "https://addons.mozilla.org/firefox/downloads/file/5370005/darkreader-4.9.137.xpi",
+  "sha256": "3706da506ffde8c9f1d4da6bf75b63652d2a2745a597675a598a2e01c397fe3d",
+  "source_url": "https://codeload.github.com/darkreader/darkreader/zip/refs/tags/v4.9.137",
+  "source_sha256": "2b353b850e833778de1de6df9759f47deedd348bb12d789d5e3e9844c99086da"
+}

@@ -40,6 +40,7 @@
       "FirefoxLabs": false,
       "Locked": false
     },
-    "DisableLaunchOnLogin": true
+    "DisableLaunchOnLogin": true,
+    "DisableAppUpdate": true
   }
 }

@@ -45,6 +45,10 @@ PREFERENCES_CSS = "chrome/browser/skin/classic/browser/preferences/preferences.c
 SYNC_UI = "chrome/browser/content/browser/browser-sync.js"
 SYNC_STRINGS = "localization/en-US/browser/sync.ftl"
 DEFAULT_BROWSER = "chrome/browser/content/browser/preferences/config/default-browser.mjs"
+CUSTOM_ICON = "moz-src/browser/components/shell/CustomIconManager.sys.mjs"
+APPEARANCE_CONFIG = "chrome/browser/content/browser/preferences/config/appearance.mjs"
+SHELL_SERVICE = "moz-src/browser/components/shell/ShellService.sys.mjs"
+STARTUP_OS = "moz-src/browser/components/shell/StartupOSIntegration.sys.mjs"
 FRONTEND = Path(__file__).resolve().parents[1] / "frontend"
 BRANDING = FRONTEND.parent / "branding"
 MIDNIGHT_COLORS = {
@@ -279,6 +283,71 @@ def is_branding(name: str) -> bool:
     return any(name.endswith("/branding/" + leaf) for leaf in ("brand.ftl", "brand.properties", "brand.dtd"))
 
 
+def patch_windows_integration(text: str, name: str) -> str:
+    """Never let compiled Firefox helpers rewrite its registrations or shortcuts."""
+    marker = "// Minefox Windows integration: separate registrations, fixed application icon."
+    if marker in text:
+        return text
+    if name == CUSTOM_ICON:
+        text = replace_once(text, '''  get supported() {
+    return (
+      AppConstants.platform === "win" &&
+      !Services.sysinfo.getProperty("hasWinPackageId")
+    );
+  },''', '''  get supported() { return false; },''', name)
+        text = replace_once(text, '  async apply(id) {', '  async apply(id) {\n    throw new Error("Custom browser icons are not available in Minefox.");', name)
+        # Revert also writes .lnk files, so do not call it on migration/startup.
+        text = replace_once(text, '  async revert() {', '  async revert() {\n    return;', name)
+    elif name == APPEARANCE_CONFIG:
+        text = replace_once(text, '''function isBrowserIconAvailable() {
+  return (
+    isWindows &&
+    Services.prefs.getBoolPref("browser.shell.customIcon.enabled", false) &&
+    !Services.sysinfo.getProperty("hasWinPackageId")
+  );
+}''', 'function isBrowserIconAvailable() { return false; }', name)
+    elif name == SHELL_SERVICE:
+        helper = '''
+// Read protected Windows choices, never write them or Firefox's ProgIDs.
+function minefoxIsDefaultBrowser() {
+  for (const protocol of ["http", "https"]) {
+    const key = Cc["@mozilla.org/windows-registry-key;1"].createInstance(Ci.nsIWindowsRegKey);
+    try {
+      key.open(key.ROOT_KEY_CURRENT_USER, `Software\\\\Microsoft\\\\Windows\\\\Shell\\\\Associations\\\\UrlAssociations\\\\${protocol}\\\\UserChoice`, key.ACCESS_READ);
+      if (key.readStringValue("ProgId") !== "MinefoxURL") return false;
+    } catch { return false; }
+    finally { try { key.close(); } catch {} }
+  }
+  return true;
+}
+function minefoxOpenDefaultApps() {
+  const uri = Services.io.newURI("ms-settings:defaultapps?registeredAppUser=Minefox");
+  Cc["@mozilla.org/uriloader/external-protocol-service;1"].getService(Ci.nsIExternalProtocolService).loadURI(uri);
+}
+'''
+        text = replace_once(text, 'const lazy = {};', 'const lazy = {};\n' + helper, name)
+        for method in ('isDefaultBrowser', 'isDefaultBrowserAsync'):
+            old = f'      return this.shellService.{method}(forAllTypes);'
+            value = 'Promise.resolve(minefoxIsDefaultBrowser())' if method.endswith('Async') else 'minefoxIsDefaultBrowser()'
+            text = replace_once(text, old, f'      if (AppConstants.platform === "win") return {value};\n{old}', name)
+        for signature in ('  async setDefaultBrowser(forAllUsers) {', '  async setAsDefaultUserChoice() {', '  async setAsDefaultPDFHandlerUserChoice() {'):
+            text = replace_once(text, signature, signature + '\n    if (AppConstants.platform === "win") { minefoxOpenDefaultApps(); return; }', name)
+        text = replace_once(text, '  async doesAppNeedPin(privateBrowsing = false) {', '  async doesAppNeedPin(privateBrowsing = false) {\n    if (AppConstants.platform === "win") return false;', name)
+        signature = '''  async setAsDefaultProtocolHandler(
+    protocol,
+    url = DEFAULT_PROTOCOL_URLS[protocol],
+    openInFirefox = false
+  ) {'''
+        text = replace_once(text, signature, signature + '\n    if (AppConstants.platform === "win") { minefoxOpenDefaultApps(); return true; }', name)
+    elif name == STARTUP_OS:
+        # The Minefox installer owns OS registration. Native Firefox startup
+        # helpers also create private-mode shortcuts and Firefox bridges.
+        text = replace_once(text, '  async onStartupIdle() {', '  async onStartupIdle() {\n    if (AppConstants.platform === "win") return;', name)
+    else:
+        raise PatchError(f"Unexpected Windows integration module: {name}")
+    return marker + '\n' + text
+
+
 def plan_archive(path: Path, relative: str, previous: dict | None) -> tuple[dict, bytes | None]:
     original = path.read_bytes()
     current_hash = sha256(original)
@@ -311,7 +380,7 @@ def plan_archive(path: Path, relative: str, previous: dict | None) -> tuple[dict
                     changes[name] = new_data
                     entry_reports.append({"path": name, "original_sha256": sha256(data), "sha256": sha256(new_data)})
                 continue
-            if not (is_branding(name) or name in {"modules/AboutNewTab.sys.mjs", "modules/HomePage.sys.mjs", DARK_THEME, BROWSER_CSS, BROWSER_DOCUMENT, BROWSER_INIT, PREFERENCES_INIT, PREFERENCES_CSS, SYNC_UI, SYNC_STRINGS, DEFAULT_BROWSER} or (name.startswith("localization/en-US/browser/") and name.endswith(".ftl"))):
+            if not (is_branding(name) or name in {"modules/AboutNewTab.sys.mjs", "modules/HomePage.sys.mjs", DARK_THEME, BROWSER_CSS, BROWSER_DOCUMENT, BROWSER_INIT, PREFERENCES_INIT, PREFERENCES_CSS, SYNC_UI, SYNC_STRINGS, DEFAULT_BROWSER, CUSTOM_ICON, APPEARANCE_CONFIG, SHELL_SERVICE, STARTUP_OS} or (name.startswith("localization/en-US/browser/") and name.endswith(".ftl"))):
                 continue
             data = archive.read(name)
             text = data.decode("utf-8")
@@ -319,7 +388,9 @@ def plan_archive(path: Path, relative: str, previous: dict | None) -> tuple[dict
                 raise PatchError(f"Unreviewed line endings in {relative}/{name}")
             if (MARKER in text or (is_branding(name) and "= Minefox" in text)) and not (previous and current_hash == previous.get("sha256")):
                 raise PatchError("Patched/partially patched archive has no matching frontend manifest")
-            if name == DEFAULT_BROWSER:
+            if name in {CUSTOM_ICON, APPEARANCE_CONFIG, SHELL_SERVICE, STARTUP_OS}:
+                new_text = patch_windows_integration(text, name)
+            elif name == DEFAULT_BROWSER:
                 new_text = text
                 for emotion in ('happy', 'concerned'):
                     old = 'chrome://global/skin/illustrations/kit-' + emotion + '.svg'
@@ -336,7 +407,7 @@ def plan_archive(path: Path, relative: str, previous: dict | None) -> tuple[dict
                 css = (FRONTEND / "preferences.css").read_text(encoding="utf-8")
                 new_text = text if css in text else text + "\n" + css
             elif name == BROWSER_INIT:
-                script = (FRONTEND / "minefox.js").read_text(encoding="utf-8") + "\n" + (FRONTEND / "privacy.js").read_text(encoding="utf-8") + "\n" + (FRONTEND / "updater.js").read_text(encoding="utf-8").replace("__MINEFOX_UPDATE_KEY__", (FRONTEND / "update-key.json").read_text(encoding="utf-8"))
+                script = (FRONTEND / "minefox.js").read_text(encoding="utf-8") + "\n" + (FRONTEND / "privacy.js").read_text(encoding="utf-8") + "\n" + (FRONTEND / "updater.js").read_text(encoding="utf-8").replace("__MINEFOX_UPDATE_KEY__", (FRONTEND / "update-key.json").read_text(encoding="utf-8")) + "\n" + (FRONTEND / "appearance.js").read_text(encoding="utf-8") + "\n" + (FRONTEND / "home-state.js").read_text(encoding="utf-8")
                 new_text = text if script in text else text + "\n" + script
             elif name == BROWSER_DOCUMENT:
                 new_text = text if 'minefox="true"' in text else replace_once(text, '<html id="main-window"', '<html id="main-window" minefox="true"', name)

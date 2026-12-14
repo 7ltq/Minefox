@@ -2,11 +2,11 @@
 <h1 align="center">Minefox</h1>
 <p align="center">An independent Gecko browser for Windows.<br>Qwant search. A quiet New Tab. Privacy controls within reach.</p>
 <p align="center"><a href="https://github.com/7ltq/Minefox/actions/workflows/minefox-windows.yml"><img src="https://github.com/7ltq/Minefox/actions/workflows/minefox-windows.yml/badge.svg" alt="Windows build"></a></p>
-<p align="center"><a href="https://github.com/7ltq/Minefox/releases/download/v0.19.0/Minefox-Setup-0.19.0-windows-x64.exe"><strong>Download Windows installer</strong></a> · <a href="https://github.com/7ltq/Minefox/releases/tag/v0.19.0">Release notes & portable ZIP</a> · <a href="https://github.com/7ltq/Minefox/issues">Report a bug</a></p>
+<p align="center"><a href="https://github.com/7ltq/Minefox/releases/download/v0.20.0/Minefox-Setup-0.20.0-windows-x64.exe"><strong>Download Windows installer</strong></a> · <a href="https://github.com/7ltq/Minefox/releases/tag/v0.20.0">Release notes & portable ZIP</a> · <a href="https://github.com/7ltq/Minefox/issues">Report a bug</a></p>
 
 ## Try the preview
 
-1. Download **Minefox-Setup-0.19.0-windows-x64.exe** from the release above.
+1. Download **Minefox-Setup-0.20.0-windows-x64.exe** from the release above.
 2. Install for your Windows user account; administrator rights are not required.
 3. On the first normal launch, choose an import source or **Start fresh**.
 

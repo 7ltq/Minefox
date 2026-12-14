@@ -21,6 +21,52 @@ class FrontendTests(unittest.TestCase):
         with self.assertRaises(patch.PatchError):
             patch.patch_module("const lazy = {};\nget newTabURL(){return unknown();}", "modules/AboutNewTab.sys.mjs")
 
+    @unittest.skipUnless((RUNTIME / 'omni.ja').exists(), 'Pinned runtime not present')
+    def test_windows_actions_never_call_firefox_registration_or_icon_writers(self):
+        node = shutil.which('node')
+        if not node:
+            self.skipTest('Node is not available')
+        with zipfile.ZipFile(io.BytesIO(patch.standard_zip((RUNTIME / 'omni.ja').read_bytes())[0])) as archive:
+            shell = patch.patch_windows_integration(archive.read(patch.SHELL_SERVICE).decode(), patch.SHELL_SERVICE)
+            icon = patch.patch_windows_integration(archive.read(patch.CUSTOM_ICON).decode(), patch.CUSTOM_ICON)
+        helper_end = shell.index('\n}\n', shell.index('function minefoxOpenDefaultApps()')) + 3
+        helper = shell[shell.index('function minefoxIsDefaultBrowser()'):helper_end]
+        service = shell[shell.index('let ShellServiceInternal = {'):shell.index('// Functions may be present or absent')]
+        manager = icon[icon.index('export const CustomIconManager = {'):icon.index('\nXPCOMUtils.defineLazyPreferenceGetter(\n  CustomIconManager,')].replace('export const', 'const')
+        javascript = r'''
+const assert = require('node:assert/strict'), vm = require('node:vm'), fs = require('node:fs');
+const source = JSON.parse(fs.readFileSync(process.argv[1], 'utf8'));
+let choice = 'MinefoxURL', reads = [], opened = [], writes = 0;
+const native = new Proxy({}, {get(){ return () => {writes++; throw Error('Firefox native writer called');}; }});
+const context = {AppConstants:{platform:'win'}, Ci:{}, Cc:{
+ '@mozilla.org/windows-registry-key;1':{createInstance:()=>({ROOT_KEY_CURRENT_USER:1,ACCESS_READ:2,
+   open(root,path,access){assert.equal(root,1);assert.equal(access,2);reads.push(path);},readStringValue:()=>choice,close(){}})},
+ '@mozilla.org/uriloader/external-protocol-service;1':{getService:()=>({loadURI(uri){opened.push(uri);}})}
+},Services:{io:{newURI:x=>x}}};
+vm.runInNewContext(source.helper + '\n' + source.service + '\n' + source.manager + '\nglobalThis.service=ShellServiceInternal;globalThis.icons=CustomIconManager;', context);
+const s=context.service, icons=context.icons;s.shellService=native;
+(async()=>{
+ assert.equal(s.isDefaultBrowser(false,false),true);
+ assert.equal(await s.isDefaultBrowserAsync(false,false),true);
+ assert.equal(typeof s.isDefaultBrowserAsync(false,false).then,'function');
+ assert.equal(reads[0], String.raw`Software\Microsoft\Windows\Shell\Associations\UrlAssociations\http\UserChoice`);
+ choice='FirefoxURL-another-install';assert.equal(s.isDefaultBrowser(false,false),false);
+ await s.setDefaultBrowser(false);await s.setAsDefaultUserChoice();await s.setAsDefaultPDFHandlerUserChoice();
+ await s.setAsDefaultProtocolHandler('http','https://example.test/');
+ assert.deepEqual(opened,Array(4).fill('ms-settings:defaultapps?registeredAppUser=Minefox'));
+ assert.equal(await s.doesAppNeedPin(),false);
+ await s.pinToTaskbar();assert.equal(icons.supported,false);
+ await assert.rejects(icons.apply('default'), /not available in Minefox/);
+ await icons.revert();icons.applyRuntimeOverrideForStartup();await icons.ensureAppliedOrRevert();
+ assert.equal(writes,0);
+})().catch(error=>{console.error(error);process.exitCode=1;});
+'''
+        with tempfile.TemporaryDirectory() as temporary:
+            fixture = Path(temporary) / 'source.json'
+            fixture.write_text(json.dumps({'helper': helper, 'service': service, 'manager': manager}), encoding='utf-8')
+            result = subprocess.run([node, '-e', javascript, str(fixture)], capture_output=True, text=True, timeout=30)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
     def test_branding_keeps_legal_notice_and_rejects_unknown_brand(self):
         original = "\n".join(f"{key} = Firefox" for key in ("-brand-shorter-name", "-brand-short-name", "-brand-shortcut-name", "-brand-full-name", "-brand-product-name")) + "\n-vendor-short-name = Mozilla\ntrademarkInfo = Original Mozilla notice.\n"
         result = patch.patch_branding(original, "localization/de/branding/brand.ftl")
@@ -55,8 +101,11 @@ class FrontendTests(unittest.TestCase):
             first = patch.patch_runtime(runtime, HOME)
             self.assertEqual(first["runtime_version"], "162.0")
             self.assertEqual(patch.native_hashes(runtime), original_native)
-            self.assertEqual(sum(len(item["changed_entries"]) for item in first["archives"]), 38)
-            self.assertEqual((runtime / "omni.ja").read_bytes(), (RUNTIME / "omni.ja").read_bytes())
+            self.assertEqual(sum(len(item["changed_entries"]) for item in first["archives"]), 42)
+            self.assertEqual(
+                {item['path'] for item in first['archives'][0]['changed_entries']},
+                {patch.CUSTOM_ICON, patch.SHELL_SERVICE, patch.STARTUP_OS},
+            )
             for report in first["archives"]:
                 changed = {item["path"] for item in report["changed_entries"]}
                 with zipfile.ZipFile(io.BytesIO(patch.standard_zip((runtime / report["path"]).read_bytes())[0])) as archive:

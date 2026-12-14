@@ -174,6 +174,16 @@ def prepare(output: Path, launcher: Path) -> Path:
     third_party_source = stage / 'third-party-source'
     third_party_source.mkdir()
     shutil.copy2(source_cache, third_party_source / ('uBlock-Origin-' + addon_lock['version'] + '-source.zip'))
+    dark_lock = json.loads((ROOT / 'gecko/darkreader.lock.json').read_text())
+    for key, filename in [('url', 'darkreader.xpi'), ('source_url', 'darkreader-source.zip')]:
+        cached = cache / filename
+        if not cached.exists():
+            with urllib.request.urlopen(dark_lock[key], timeout=60) as response:
+                cached.write_bytes(response.read())
+        expected = dark_lock['sha256' if key == 'url' else 'source_sha256']
+        if sha256(cached) != expected: raise RuntimeError('Dark Reader checksum mismatch')
+    shutil.copy2(cache / 'darkreader.xpi', distribution_addons / (dark_lock['id'] + '.xpi'))
+    shutil.copy2(cache / 'darkreader-source.zip', third_party_source / ('Dark-Reader-' + dark_lock['version'] + '-source.zip'))
     policy_path = distribution / 'policies.json'
     policies = json.loads(policy_path.read_text())
     policies['policies'].pop('ExtensionSettings', None)
@@ -198,7 +208,7 @@ def prepare(output: Path, launcher: Path) -> Path:
         icons.mkdir(parents=True, exist_ok=True)
         shutil.copy2(icon, icons / "main-window.ico")
     manifest = {
-        "application": "Minefox", "version": "0.19.0", "engine": "Gecko",
+        "application": "Minefox", "version": "0.20.0", "engine": "Gecko",
         "firefox_version": lock["version"], "locale": lock["locale"],
         "upstream_source_revision": lock["source_revision"], "upstream_installer_url": lock["installer_url"],
         "upstream_installer_sha256": lock["installer_sha256"],
@@ -213,12 +223,13 @@ def prepare(output: Path, launcher: Path) -> Path:
         if sha256(core / filename) != sha256(runtime / filename):
             raise RuntimeError(f"An upstream executable was unexpectedly modified: {filename}")
     native_report = brand(runtime / 'firefox.exe', runtime / 'MinefoxRuntime.exe', icon, manifest['version'])
-    (runtime / 'firefox.exe').unlink()
+    # Widevine verifies firefox.exe and its vendor .sig even though MinefoxRuntime
+    # is the browser entry point. Keep this authentic, unmodified verification input.
+    manifest['media_host_verification'] = {'firefox.exe': manifest['upstream_firefox_exe_sha256'], 'plugin_container_unmodified': True}
     manifest['native_resources'] = native_report
     manifest['runtime_executable'] = 'MinefoxRuntime.exe'
     frontend_manifest = runtime / 'minefox/frontend-manifest.json'
     frontend = json.loads(frontend_manifest.read_text(encoding='utf-8'))
-    frontend['native_files'].pop('firefox.exe')
     frontend['native_files']['MinefoxRuntime.exe'] = native_report['sha256']
     frontend['native_files_unchanged'] = False
     frontend['native_code_unchanged'] = True

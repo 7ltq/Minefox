@@ -199,6 +199,20 @@ pub fn discover(base: &Path) -> Result<PathBuf, String> {
     }
 }
 
+fn is_local_media_state(key: &str) -> bool {
+    // Installed versions, download timers and update endpoints refer to files
+    // that are deliberately not imported. Keep user DRM/auto-update choices.
+    if key.starts_with("media.gmp-manager.") {
+        return key != "media.gmp-manager.updateEnabled";
+    }
+    if key.starts_with("media.gmp-") {
+        let suffix = key.rsplit('.').next().unwrap_or("");
+        return suffix.starts_with("last")
+            || matches!(suffix, "version" | "abi" | "hashValue" | "forceSupported" | "forceInstall" | "force-chromium-update" | "force-chromium-beta");
+    }
+    false
+}
+
 fn filtered_preferences(bytes: &[u8]) -> Result<String, String> {
     let source = std::str::from_utf8(bytes).map_err(|e| e.to_string())?;
     let mut output = String::from(
@@ -219,11 +233,13 @@ fn filtered_preferences(bytes: &[u8]) -> Result<String, String> {
             "waterfox.",
             "general.useragent.",
             "browser.startup.homepage_override.",
+            "browser.shell.",
         ]
         .iter()
         .any(|prefix| key.starts_with(prefix))
             || key == "xpinstall.signatures.required"
             || key == "devtools.debugger.remote-enabled"
+            || is_local_media_state(key)
         {
             continue;
         }
@@ -450,5 +466,25 @@ mod tests {
         .unwrap();
         assert!(selected_profile(&root).is_none());
         fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn imports_media_choices_without_foreign_component_installation_state() {
+        let result = filtered_preferences(br#"user_pref("media.eme.enabled", false);
+user_pref("media.gmp-widevinecdm.enabled", false);
+user_pref("media.gmp-widevinecdm.autoupdate", false);
+user_pref("media.gmp-manager.updateEnabled", false);
+user_pref("media.gmp-widevinecdm.version", "4.10.0");
+user_pref("media.gmp-widevinecdm.abi", "foreign-abi");
+user_pref("media.gmp-manager.lastCheck", 1797200000);
+user_pref("media.gmp-manager.url.override", "https://foreign.invalid/");
+user_pref("browser.shell.customIcon.id", "momo");
+"#).unwrap();
+        for choice in ["media.eme.enabled", "media.gmp-widevinecdm.enabled", "media.gmp-widevinecdm.autoupdate", "media.gmp-manager.updateEnabled"] {
+            assert!(result.contains(choice));
+        }
+        for state in [".version", ".abi", "lastCheck", "url.override", "customIcon"] {
+            assert!(!result.contains(state));
+        }
     }
 }

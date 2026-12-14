@@ -1,0 +1,56 @@
+// Signed website-color extension. User choices and existing settings are retained.
+(() => {
+  const ready = () => {
+    const ID = 'addon@darkreader.org';
+    const {AddonManager} = ChromeUtils.importESModule('resource://gre/modules/AddonManager.sys.mjs');
+    window.Minefox.openWebsiteColors = async () => {
+      const addon = await AddonManager.getAddonByID(ID);
+      const {ExtensionParent}=ChromeUtils.importESModule('resource://gre/modules/ExtensionParent.sys.mjs');
+      const extension=ExtensionParent.GlobalManager.getExtension(ID);
+      if (addon?.isActive && extension) window.openTrustedLinkIn(extension.baseURI.resolve('ui/options/index.html'),'tab');
+      else window.openTrustedLinkIn('about:addons','tab');
+    };
+    const setup = async () => {
+      if (Services.prefs.getIntPref('minefox.websiteColors.setup',0) >= 1) return;
+      const marker = PathUtils.join(PathUtils.profileDir,'minefox-dark-mode-seeded.json');
+      if (!await IOUtils.exists(marker)) return;
+      let addon = await AddonManager.getAddonByID(ID);
+      if (!addon && !Services.prefs.getBoolPref('minefox.websiteColors.installed',false)) {
+        const file=Services.dirsvc.get('GreD',Ci.nsIFile);file.append('distribution');file.append('extensions');file.append(ID+'.xpi');
+        const install=await AddonManager.getInstallForFile(file);
+        if(install.addon.id!==ID || install.addon.signedState<AddonManager.SIGNEDSTATE_SIGNED)throw Error('Website color extension signature rejected');
+        await install.install();
+        addon=await AddonManager.getAddonByID(ID);
+        const {ExtensionParent}=ChromeUtils.importESModule('resource://gre/modules/ExtensionParent.sys.mjs');
+        const {ExtensionStorageIDB}=ChromeUtils.importESModule('resource://gre/modules/ExtensionStorageIDB.sys.mjs');
+        const extension=ExtensionParent.GlobalManager.getExtension(ID);
+        const database=await ExtensionStorageIDB.open(ExtensionStorageIDB.getStoragePrincipal(extension),false);
+        try { await database.set({schemeVersion:2,enabled:true,enabledByDefault:true,syncSettings:false,syncSitesFixes:false,fetchNews:false,changeBrowserTheme:false,enableForPDF:false,disabledFor:['/^file:/'],theme:{mode:1,darkSchemeBackgroundColor:'#000000',darkSchemeTextColor:'#e8e8e8'}}); }
+        finally { database.close(); }
+        await addon.reload();
+        Services.prefs.setBoolPref('minefox.websiteColors.installed',true);
+      }
+      if (!addon?.isActive) return;
+      Services.prefs.setIntPref('minefox.websiteColors.setup',1);
+      const {CustomizableUI} = ChromeUtils.importESModule('resource:///modules/CustomizableUI.sys.mjs');
+      CustomizableUI.addWidgetToArea('addon_darkreader_org-browser-action',CustomizableUI.AREA_NAVBAR);
+      // Suppress only the bundled extension's first-install help tab, not user tabs.
+      const closeInstallHelp = () => {
+        for (const tab of [...gBrowser.tabs]) {
+          if (/^https:\/\/darkreader\.org\/help(?:\/|$)/.test(tab.linkedBrowser.currentURI?.spec || '')) gBrowser.removeTab(tab);
+        }
+      };
+      closeInstallHelp();
+      const timer=window.setTimeout(closeInstallHelp,1500);
+      window.addEventListener('unload',()=>window.clearTimeout(timer),{once:true});
+    };
+    const listener={onInstalled(addon){if(addon.id===ID)setup().catch(console.error);},onEnabled(addon){if(addon.id===ID)setup().catch(console.error);}};
+    AddonManager.addAddonListener(listener);
+    window.addEventListener('unload',()=>AddonManager.removeAddonListener(listener),{once:true});
+    setup().catch(console.error);
+  };
+  if(window.Minefox?.ready)ready();else {
+    const observer=(subject,topic)=>{if(subject!==window)return;Services.obs.removeObserver(observer,topic);window.setTimeout(ready,0);};
+    Services.obs.addObserver(observer,'browser-delayed-startup-finished');
+  }
+})();

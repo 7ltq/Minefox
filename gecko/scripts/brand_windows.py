@@ -119,7 +119,7 @@ def resource_bytes(path, kind, name, language):
     finally:kernel.FreeLibrary(handle)
 
 
-def brand(original, destination, icon, version='0.19.0'):
+def brand(original, destination, icon, version='0.20.0'):
     original=original.resolve(strict=True);destination=destination.resolve()
     if original==destination: raise ValueError('Never modify the original runtime executable')
     source=original.read_bytes();before=pe_layout(source)

@@ -21,9 +21,17 @@
       updater.status = text;
       document.getElementById('minefox-update-status')?.setAttribute('label', text);
     };
+    const clearAvailable = () => {
+      updater.available = null;
+      const toolbar = document.getElementById('minefox-button');
+      toolbar?.removeAttribute('update-available');
+      toolbar?.setAttribute('tooltiptext','Minefox');
+    };
     updater.check = async (interactive = true) => {
       if (updater.busy) return;
       updater.busy = true;
+      clearAvailable();
+      Services.prefs.setStringPref('minefox.updates.lastAttempt',String(Date.now()));
       try {
         setStatus('Checking Minefox updates…');
         const response = await fetch(FEED, {credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(15000)});
@@ -40,6 +48,7 @@
         const data = await verifyEnvelope(JSON.parse(text));
         const runtime = Services.dirsvc.get('GreD', Ci.nsIFile);
         const current = (await IOUtils.readJSON(PathUtils.join(runtime.path,'minefox','runtime.json'))).version;
+        Services.prefs.setStringPref('minefox.updates.lastCheck',String(Date.now()));
         if (Services.vc.compare(data.version,current) <= 0) { setStatus(`Minefox ${current} is up to date`); return {current,latest:data.version,newer:false}; }
         updater.available = data;
         const toolbar = document.getElementById("minefox-button");
@@ -48,7 +57,7 @@
         setStatus(`Minefox ${data.version} is available`);
         if (interactive && Services.prompt.confirm(window,'Minefox update',`Minefox ${data.version} is available. Download and verify the update?`)) await updater.download(data,runtime.parent);
         return {current,latest:data.version,newer:true};
-      } catch (error) { setStatus('Update could not be verified. Try again later.'); return {error:true}; }
+      } catch (error) { clearAvailable(); setStatus('Update could not be verified. Try again later.'); return {error:true}; }
       finally { updater.busy = false; }
     };
     updater.verifyDownload = async (path,data) => {
@@ -72,38 +81,70 @@
       }
       const directory = PathUtils.join(Services.env.get('LOCALAPPDATA'),'Minefox','Updates');
       await IOUtils.makeDirectory(directory,{permissions:0o700});
-      const target = PathUtils.join(directory,`Minefox-Setup-${data.version}.exe`);
-      for (const old of await IOUtils.getChildren(directory)) {
-        if (/^Minefox-Setup-\d+\.\d+\.\d+\.exe$/.test(PathUtils.filename(old))) {
-          try { await IOUtils.remove(old,{ignoreAbsent:true}); } catch {}
-        }
-      }
-      await IOUtils.remove(target,{ignoreAbsent:true});
-      const {Downloads} = ChromeUtils.importESModule('resource://gre/modules/Downloads.sys.mjs');
-      setStatus(`Downloading Minefox ${data.version}…`);
-      const download = await Downloads.createDownload({source:{url:data.url,isPrivate:true},target});
-      download.onchange = () => { if (download.currentBytes > data.size) download.cancel(); };
+      // Downloads from separate windows/profiles never share a mutable target.
+      const target = PathUtils.join(directory,`Minefox-Setup-${data.version}-${crypto.randomUUID()}.exe`);
+      const marker = target + '.active';
+      await IOUtils.writeUTF8(marker,'Minefox update in progress');
+      const cleanup = async () => {
+        await IOUtils.remove(target,{ignoreAbsent:true}).catch(()=>{});
+        await IOUtils.remove(marker,{ignoreAbsent:true}).catch(()=>{});
+      };
+      let download, launched = false;
       try {
+        const staleBefore = Date.now() - 7*24*60*60*1000;
+        for (const old of await IOUtils.getChildren(directory)) {
+          if (!/^Minefox-Setup-\d+\.\d+\.\d+-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.exe$/i.test(PathUtils.filename(old))) continue;
+          try {
+            const info = await IOUtils.stat(old);
+            if (info.type === 'regular' && Number.isFinite(info.lastModified) && info.lastModified < staleBefore && !await IOUtils.exists(old+'.active')) {
+              await IOUtils.remove(old,{ignoreAbsent:true});
+            }
+          } catch {} // Locked or unrecognized files are preserved.
+        }
+        const {Downloads} = ChromeUtils.importESModule('resource://gre/modules/Downloads.sys.mjs');
+        setStatus(`Downloading Minefox ${data.version}…`);
+        download = await Downloads.createDownload({source:{url:data.url,isPrivate:true},target});
+        download.onchange = () => { if (download.currentBytes > data.size) download.cancel(); };
         await download.start();
         await updater.verifyDownload(target,data);
         const file = Cc['@mozilla.org/file/local;1'].createInstance(Ci.nsIFile); file.initWithPath(target);
         setStatus(`Minefox ${data.version} is ready to install`);
-        if (!Services.prompt.confirm(window,'Install Minefox update','The update is verified. Start the installer now? Save your work first; the installer may ask you to close Minefox.')) return;
+        if (!Services.prompt.confirm(window,'Install Minefox update','The update is verified. Start the installer now? Save your work first; the installer may ask you to close Minefox.')) {
+          setStatus(`Minefox ${data.version} is available`); return;
+        }
         const process = Cc['@mozilla.org/process/util;1'].createInstance(Ci.nsIProcess); process.init(file);
-        process.runwAsync([`/DIR=${app.path}`,'/NORESTART'],2,null,false);
-      } catch (error) { await download.finalize(true); await IOUtils.remove(target,{ignoreAbsent:true}); throw error; }
+        // Keep the marker until setup exits. If the browser exits first, retain
+        // the marker rather than risk another copy deleting a running setup.
+        process.runwAsync([`/DIR=${app.path}`,'/NORESTART'],2,{observe:()=>{cleanup();}},false);
+        launched = true;
+      } catch (error) {
+        if (download) await download.finalize(true).catch(()=>{});
+        throw error;
+      } finally {
+        if (!launched) await cleanup();
+      }
     };
     state.checkMinefoxUpdates = () => updater.check(true);
     const button = document.getElementById('minefox-check-updates');
     if (button) { button.setAttribute('label','Check Minefox updates'); button.addEventListener('command',event=>{event.stopImmediatePropagation();updater.check(true);},true); }
+    const automaticCheck = async () => {
+      if (window.closed || updater.busy || Services.io.offline || !Services.prefs.getBoolPref('minefox.updates.enabled',true)) return;
+      const now = Date.now();
+      const lastSuccess = Number(Services.prefs.getStringPref('minefox.updates.lastCheck','0'));
+      if (Number.isFinite(lastSuccess) && lastSuccess <= now && now-lastSuccess < 24*60*60*1000) return;
+      const lastAttempt = Number(Services.prefs.getStringPref('minefox.updates.lastAttempt','0'));
+      if (Number.isFinite(lastAttempt) && lastAttempt <= now && now-lastAttempt < 60*60*1000) return;
+      await updater.check(false);
+    };
+    let interval;
     const timer = window.setTimeout(() => {
-      if (!Services.prefs.getBoolPref('minefox.updates.enabled',true)) return;
-      const last = Number(Services.prefs.getStringPref('minefox.updates.lastCheck','0'));
-      if (Date.now()-last < 24*60*60*1000) return;
-      Services.prefs.setStringPref('minefox.updates.lastCheck',String(Date.now()));
-      updater.check(false);
+      automaticCheck().catch(error=>console.error('Minefox update check:',error));
+      interval = window.setInterval(()=>automaticCheck().catch(error=>console.error('Minefox update check:',error)),60*60*1000);
     },30000);
-    window.addEventListener('unload',()=>window.clearTimeout(timer),{once:true});
+    window.addEventListener('unload',()=>{
+      window.clearTimeout(timer);
+      if (interval !== undefined) window.clearInterval(interval);
+    },{once:true});
   };
   if (window.Minefox?.ready) ready();
   else { const observer = (subject,topic) => {if(subject!==window)return;Services.obs.removeObserver(observer,topic);window.setTimeout(ready,0);};Services.obs.addObserver(observer,'browser-delayed-startup-finished'); }

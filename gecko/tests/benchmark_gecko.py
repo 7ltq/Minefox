@@ -6,6 +6,8 @@ import hashlib
 import http.server
 import json
 import os
+import re
+import shutil
 from pathlib import Path
 import statistics
 import subprocess
@@ -75,23 +77,48 @@ def main():
     parser.add_argument('--samples',type=int,default=5)
     parser.add_argument('--idle-seconds',type=float,default=1)
     parser.add_argument('--history-viewers',type=int,default=None,help='Override BFCache limit for a controlled comparison')
+    parser.add_argument('--preference',action='append',default=[],metavar='NAME=JSON',help='Repeatable preference override for an isolated comparison profile')
+    parser.add_argument('--profile-seed',type=Path,help='Copy an explicitly prepared synthetic settings fixture into the new isolated profile')
     args=parser.parse_args()
     browser=args.browser.resolve(strict=True); args.output.mkdir(parents=True,exist_ok=True)
     run=Path(tempfile.mkdtemp(prefix='benchmark-',dir=args.output)).resolve()
     profile=run/'profile';profile.mkdir()
+    if args.profile_seed:
+        seed=args.profile_seed.resolve(strict=True)
+        if not seed.is_dir():
+            parser.error('Profile seed must be a synthetic fixture directory')
+        seed_paths=list(seed.rglob('*'))
+        if any(path.is_symlink() or not path.resolve().is_relative_to(seed) for path in seed_paths):
+            parser.error('Profile seed must be a regular synthetic fixture directory without links')
+        personal_files={'cookies.sqlite','places.sqlite','key4.db','cert9.db','logins.json','sessionstore.jsonlz4'}
+        if any(path.name in personal_files for path in seed_paths):
+            parser.error('Use generated settings fixtures, not a personal browser profile')
+        shutil.copytree(seed,profile,dirs_exist_ok=True)
+    preferences = {}
     if args.history_viewers is not None:
-        (profile/'user.js').write_text('user_pref("browser.sessionhistory.max_total_viewers", '+str(args.history_viewers)+');\n',encoding='utf-8')
+        preferences['browser.sessionhistory.max_total_viewers'] = args.history_viewers
+    for item in args.preference:
+        name, separator, raw = item.partition('=')
+        if not separator or not re.fullmatch(r'[A-Za-z0-9_.-]+', name):
+            parser.error('Preferences must use NAME=JSON syntax')
+        value = json.loads(raw)
+        if type(value) not in (str, int, bool):
+            parser.error('Preference values must be strings, integers or booleans')
+        preferences[name] = value
+    if preferences:
+        (profile/'user.js').write_text(''.join(f'user_pref({json.dumps(name)}, {json.dumps(value)});\n' for name,value in preferences.items()),encoding='utf-8')
     server=http.server.ThreadingHTTPServer(('127.0.0.1',0),FixtureHandler)
     thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
     fixture=f'http://127.0.0.1:{server.server_port}/fixture'
     environment=os.environ.copy();environment.update(XUL_APP_FILE=str(browser.parent/'browser/minefox.ini'),MOZ_CRASHREPORTER_DISABLE='1')
     log=(run/'driver.log').open('wb');port=available_port()
-    process=subprocess.Popen([str(args.driver.resolve()),'--port',str(port),'--host','127.0.0.1','--allow-system-access'],env=environment,stdout=log,stderr=subprocess.STDOUT)
+    process=subprocess.Popen([str(args.driver.resolve()),'--port',str(port),'--host','127.0.0.1','--allow-system-access'],env=environment,stdout=log,stderr=subprocess.STDOUT,creationflags=subprocess.CREATE_NO_WINDOW if os.name=='nt' else 0)
     driver=Driver(f'http://127.0.0.1:{port}')
     report={'browser':str(browser),'binary_sha256':hashlib.sha256(browser.read_bytes()).hexdigest(),'headless':True,
             'metric':'sum of private committed bytes for browser process tree; working sets double-count shared pages',
             'startup_metric':'WebDriver session and first local page ready, warm filesystem cache; not desktop cold boot',
-            'samples':[],'run':str(run)}
+            'samples':[],'run':str(run),'preference_overrides':preferences,
+            'profile_seed':str(args.profile_seed.resolve()) if args.profile_seed else None}
     try:
         def ready():
             try:return driver.command('GET','/status',session=False,timeout=1)
@@ -103,6 +130,8 @@ def main():
             time.sleep(args.idle_seconds)
             memory=memory_tree(caps['moz:processID'])
             if sample==args.samples:
+                report['extensions']={identifier:driver.addon_state(identifier) for identifier in ('uBlock0@raymondhill.net','addon@darkreader.org')}
+                report['fixture_colors']=driver.script('return {root:getComputedStyle(document.documentElement).backgroundColor,body:getComputedStyle(document.body).backgroundColor,darkreader:!!document.querySelector("style.darkreader")};')
                 with driver.chrome():
                     report['initial_tabs']=driver.script('return Array.from(gBrowser.tabs,t=>t.linkedBrowser.currentURI.spec);')
                     report['process_types']=driver.script('return ChromeUtils.requestProcInfo().then(p=>p.children.map(c=>({type:c.type,pid:c.pid,memory:c.memory})));')
@@ -125,10 +154,27 @@ def main():
         report['startup_median_seconds']=round(statistics.median(v['ready_seconds'] for v in report['samples']),4)
         report['idle_private_median_mib']=round(statistics.median(v['idle']['private_mib'] for v in report['samples']),2)
         report['status']='passed'
+    except Exception as error:
+        report['status']='failed'
+        report['error']=str(error)
+        raise
     finally:
-        if driver.session:driver.stop_session()
-        process.terminate();process.wait(timeout=10);log.close();server.shutdown();server.server_close();thread.join(timeout=3)
-    (args.output/'benchmark.json').write_text(json.dumps(report,indent=2),encoding='utf-8')
+        try:
+            if driver.session:driver.stop_session()
+        except Exception as error:
+            report['status']='failed'
+            report['cleanup_error']=str(error)
+            raise
+        finally:
+            # A startup exception can occur before a session ID exists. The
+            # server we created may still own a browser launcher/child tree.
+            if process.poll() is None:
+                if os.name=='nt':
+                    subprocess.run(['taskkill','/PID',str(process.pid),'/T','/F'],capture_output=True,creationflags=subprocess.CREATE_NO_WINDOW,check=False)
+                else:
+                    process.terminate()
+            process.wait(timeout=10);log.close();server.shutdown();server.server_close();thread.join(timeout=3)
+            (args.output/'benchmark.json').write_text(json.dumps(report,indent=2),encoding='utf-8')
     print(json.dumps({k:v for k,v in report.items() if k not in ('samples',)}))
 
 

@@ -29,3 +29,8 @@ uBlock Origin 1.77.4, Raymond Hill and contributors, GPL-3.0-only.
 Unmodified Mozilla-signed XPI pinned in source/gecko/ublock.lock.json.
 Corresponding upstream source archive and license are included under
 third-party-source/. Source: https://github.com/gorhill/uBlock
+
+Dark Reader 4.9.137, Dark Reader contributors, MIT.
+Unmodified signed AMO package pinned by gecko/darkreader.lock.json.
+Corresponding source and MIT license included under third-party-source/.
+Source: https://github.com/darkreader/darkreader

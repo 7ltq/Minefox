@@ -1,4 +1,14 @@
-# Minefox 0.19.0 validation
+# Minefox 0.20.0 validation
+
+Windows x64, 15 December 2026. Black browser chrome, a signed Dark Reader package with black defaults and per-site controls, profile-backed wallpaper/shortcut storage, native identity guards, and a lower same-site process budget. Site isolation and sandboxing remain enabled. Nine Python resource/archive tests, thirteen launcher tests, fifteen updater tests and Clippy pass. Browser integration covers twenty checks; dedicated homepage QA covers seven cases including RFP-safe image encoding, tab synchronization, package relocation, foreign-file rejection and private-window persistence boundaries.
+
+Real Gecko installed signed OpenH264 and Widevine components and successfully created Widevine MediaKeys. Actual Disney+ license acquisition/playback remains untested. Authentic vendor host-verification inputs are retained; no DRM/signature check is bypassed. Native Firefox icon/pin/registration writers and the upstream app updater are disabled. Forty-two archive entries change; unaffected entries remain byte-preserved.
+
+Final-release RAM savings are not claimed: the controlled process-budget comparison in PERFORMANCE.md predates Dark Reader. Native executables remain unsigned by Authenticode. Already noise-corrupted wallpapers need the original image selected again; lost pixels cannot be recovered. Profile data is preserved.
+
+Evidence: qa-artifacts/minefox-0.20-ready2/integration-report.json, qa-artifacts/home-state/, qa-artifacts/media-identity-58rydb8a/report.json, and qa-artifacts/identity-repair-20261214/repair-report.json. Installer install/uninstall is verified separately on clean Windows CI.
+
+## Historical Minefox 0.19.0 validation
 
 Windows x64, 13 December 2026. Nineteen isolated Gecko checks pass. Custom HEX colors persist after reload, and the New Tab switch and close-button geometry are checked. The native eyedropper control and its engine preference are present; physical screen-color selection is not automated. The first-run dialog now uses native radio choices and normal Continue/Cancel buttons instead of a command-link list. Eleven launcher tests and Clippy pass.
 
