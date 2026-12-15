@@ -208,7 +208,7 @@ def prepare(output: Path, launcher: Path) -> Path:
         icons.mkdir(parents=True, exist_ok=True)
         shutil.copy2(icon, icons / "main-window.ico")
     manifest = {
-        "application": "Minefox", "version": "0.22.0", "engine": "Gecko",
+        "application": "Minefox", "version": "0.23.0", "engine": "Gecko",
         "firefox_version": lock["version"], "locale": lock["locale"],
         "upstream_source_revision": lock["source_revision"], "upstream_installer_url": lock["installer_url"],
         "upstream_installer_sha256": lock["installer_sha256"],

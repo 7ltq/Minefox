@@ -46,6 +46,8 @@ jobs:
           cargo audit
       - name: Test isolated Gecko and signed extensions
         run: .\scripts\verify-gecko.ps1
+      - name: Verify browser colors and automatic update dialog
+        run: python gecko/tests/chrome_appearance_gecko.py --browser dist/Minefox/runtime/MinefoxRuntime.exe --output qa-artifacts/chrome-colors-ci
       - name: Verify profile-backed home and protected image encoding
         run: python gecko/tests/home_state_gecko.py --browser dist/Minefox/runtime/MinefoxRuntime.exe --driver .tools/gecko/driver/geckodriver.exe --output qa-artifacts/home-state-ci
       - name: Verify homepage with shared file process

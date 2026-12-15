@@ -54,3 +54,25 @@
     Services.obs.addObserver(observer,'browser-delayed-startup-finished');
   }
 })();
+
+// Profile-scoped browser colors, applied live in every window.
+(() => {
+ const prefix='minefox.colors.';
+ const defaults={toolbar:'#000000',address:'#080808',tab:'#25272d',accent:'#93b4e7'};
+ const apply=()=>{
+  const root=document.documentElement;
+  for(const [key,fallback] of Object.entries(defaults)){
+   const value=Services.prefs.getStringPref(prefix+key,fallback);
+   root.style.setProperty('--minefox-'+key,/^#[0-9a-f]{6}$/i.test(value)?value:fallback);
+  }
+  const hex=root.style.getPropertyValue('--minefox-toolbar').slice(1);
+  const light=(parseInt(hex.slice(0,2),16)*.299+parseInt(hex.slice(2,4),16)*.587+parseInt(hex.slice(4,6),16)*.114)>145;
+  root.style.setProperty('--minefox-toolbar-text',light?'#171717':'#edf0f7');
+  const tab=root.style.getPropertyValue('--minefox-tab').slice(1);
+  root.style.setProperty('--minefox-tab-text',(parseInt(tab.slice(0,2),16)*.299+parseInt(tab.slice(2,4),16)*.587+parseInt(tab.slice(4,6),16)*.114)>145?'#171717':'#edf0f7');
+  const address=root.style.getPropertyValue('--minefox-address').slice(1);
+  root.style.setProperty('--minefox-address-text',(parseInt(address.slice(0,2),16)*.299+parseInt(address.slice(2,4),16)*.587+parseInt(address.slice(4,6),16)*.114)>145?'#171717':'#edf0f7');
+ };
+ Services.prefs.addObserver(prefix,apply);apply();
+ window.addEventListener('unload',()=>Services.prefs.removeObserver(prefix,apply),{once:true});
+})();

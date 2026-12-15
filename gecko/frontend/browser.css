@@ -64,3 +64,26 @@
 #minefox-button[update-available="true"]{box-shadow:inset 0 -3px #93b4e7}
 
 :root[minefox]:not([remotecontrol]) #toolbar-menubar,:root[minefox]:not([remotecontrol]) #PersonalToolbar{background:#000!important;color:#e9edf5!important}
+
+/* User-selected chrome palette; does not change website colors. */
+:root[minefox]:not([remotecontrol]) #navigator-toolbox,
+:root[minefox]:not([remotecontrol]) #TabsToolbar,
+:root[minefox]:not([remotecontrol]) #nav-bar {background:var(--minefox-toolbar,#000) !important;color:var(--minefox-toolbar-text,#edf0f7) !important}
+:root[minefox]:not([remotecontrol]) .tab-background[selected]{background:var(--minefox-tab,#25272d) !important}
+:root[minefox]:not([remotecontrol]) #urlbar-background{background:var(--minefox-address,#080808) !important;border-color:var(--minefox-accent,#93b4e7) !important}
+:root[minefox]{--toolbar-field-focus-border-color:var(--minefox-accent,#93b4e7) !important;--focus-outline-color:var(--minefox-accent,#93b4e7) !important;--toolbar-field-color:var(--minefox-address-text,#edf0f7) !important;--toolbar-field-focus-color:var(--minefox-address-text,#edf0f7) !important;--toolbar-color:var(--minefox-toolbar-text,#edf0f7) !important}
+:root[minefox] #urlbar[focused] #urlbar-background{outline:2px solid var(--minefox-accent,#93b4e7) !important;outline-offset:-1px}
+:root[minefox] #urlbar-input{color:var(--minefox-address-text,#edf0f7) !important}
+:root[minefox-update-open] #navigator-toolbox,:root[minefox-update-open] #browser{filter:blur(6px)}
+#minefox-update-dialog{color-scheme:dark;background:#202127;color:#edf0f7;border:1px solid #51535e;border-radius:14px;padding:30px;width:min(420px,calc(100vw - 48px));font:15px "Segoe UI",sans-serif;box-shadow:0 20px 70px #0008}
+#minefox-update-dialog::backdrop{background:#0007;backdrop-filter:blur(5px)}
+#minefox-update-dialog h2{font-size:23px;margin:0 0 14px}#minefox-update-dialog p{line-height:1.6;margin:0 0 25px;color:#c3c6d0}
+#minefox-update-dialog .actions{display:flex;justify-content:flex-end;gap:12px}#minefox-update-dialog button{font:inherit;padding:9px 15px;border-radius:6px;border:1px solid #646671;background:#343640;color:#edf0f7;cursor:pointer}#minefox-update-dialog .primary{background:#93b4e7;color:#14243b;border-color:#93b4e7}
+#minefox-update-dialog button:focus-visible{outline:2px solid white;outline-offset:3px}
+
+:root[minefox] .tabbrowser-tab[selected] .tab-label{color:var(--minefox-tab-text,#edf0f7) !important}
+
+/* Gecko 162 uses a class-based URL bar background and renamed theme tokens. */
+:root[minefox]{--toolbar-field-border-color-focus:var(--minefox-accent,#93b4e7) !important;--toolbar-field-text-color:var(--minefox-address-text,#edf0f7) !important;--toolbar-field-text-color-focus:var(--minefox-address-text,#edf0f7) !important;--urlbar-background-color:var(--minefox-address,#080808) !important;--urlbar-background-color-focus:var(--minefox-address,#080808) !important}
+:root[minefox]:not([remotecontrol]) #urlbar .urlbar-background{background:var(--minefox-address,#080808) !important}
+:root[minefox] #urlbar[focused] .urlbar-background{border-color:var(--minefox-accent,#93b4e7) !important;outline-color:var(--minefox-accent,#93b4e7) !important}

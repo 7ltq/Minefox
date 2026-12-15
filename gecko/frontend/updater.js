@@ -60,6 +60,22 @@
       } catch (error) { clearAvailable(); setStatus('Update could not be verified. Try again later.'); return {error:true}; }
       finally { updater.busy = false; }
     };
+    updater.showReadyDialog = (data,install) => {
+        // The installer is already verified. Show an accessible modal in the foreground window.
+        if(document.createElementNS){
+          document.getElementById('minefox-update-dialog')?.remove();
+          const html=tag=>document.createElementNS('http://www.w3.org/1999/xhtml',tag);
+          const dialog=html('dialog');dialog.id='minefox-update-dialog';dialog.setAttribute('aria-labelledby','minefox-update-title');dialog.setAttribute('aria-describedby','minefox-update-description');
+          const title=html('h2');title.id='minefox-update-title';title.textContent='A Minefox update is ready';
+          const text=html('p');text.id='minefox-update-description';text.textContent=`Version ${data.version} has been downloaded and verified. Restart to install it and reopen your tabs.`;
+          const actions=html('div');actions.className='actions';
+          const later=html('button');later.textContent='Later';later.addEventListener('click',()=>dialog.close());
+          const restart=html('button');restart.textContent='Restart to update';restart.className='primary';restart.addEventListener('click',()=>{restart.disabled=true;install().catch(error=>{console.error(error);text.textContent='The update could not be started. Try again.';}).finally(()=>{restart.disabled=false;});});
+          actions.append(later,restart);dialog.append(title,text,actions);document.documentElement.append(dialog);
+          dialog.addEventListener('close',()=>{document.documentElement.removeAttribute('minefox-update-open');dialog.remove();},{once:true});
+          dialog.showModal();document.documentElement.setAttribute('minefox-update-open','true');later.focus();
+        }
+    };
     updater.verifyDownload = async (path,data) => {
         if ((await IOUtils.stat(path)).size !== data.size) throw Error('Update size mismatch');
         const file = Cc['@mozilla.org/file/local;1'].createInstance(Ci.nsIFile); file.initWithPath(path);
@@ -131,6 +147,8 @@
           const button=document.createXULElement('button');button.setAttribute('label','Restart to update');button.addEventListener('command',()=>install().catch(console.error));
           banner.append(label,button);document.getElementById('navigator-toolbox').after(banner);
         }
+        if(!Services.focus || Services.focus.activeWindow===window)updater.showReadyDialog(data,install);
+        else window.addEventListener('focus',()=>updater.showReadyDialog(data,install),{once:true});
         launched = true;
       } catch (error) {
         if (download) await download.finalize(true).catch(()=>{});

@@ -1,4 +1,14 @@
-# Minefox 0.22.0 validation
+# Minefox 0.23.0 validation
+
+Browser bars, address background, selected tab and focus accent have live profile color controls under Tabs & appearance. Light colors select contrasting toolbar/address/tab text. Gecko 162 class-based URL bar selectors and current theme tokens are used. Existing hardware acceleration choices remain untouched.
+
+Verified downloads now open an accessible HTML dialog with a blurred browser background, Later and Restart to update. Background-window downloads defer the dialog until focus; the existing banner remains available. Normal quit cancellation and signed-download verification are retained. Automatic checking remains enabled by default with its existing daily schedule.
+
+Dedicated isolated Gecko QA checks actual computed toolbar/address/focus colors, light-palette contrast, settings inputs and reset, modal initial focus, blur state and Later dismissal. Twenty browser checks, seven homepage cases, twenty updater/controller tests, nine Python checks, thirteen launcher tests and Clippy pass locally. Clean Windows CI verifies installation and silent same-profile update before publishing. EXEs remain unsigned by Authenticode.
+
+## Historical 0.22.0 validation
+
+
 
 15 December 2026. Performance-focused homepage initialization and process-wide memory minimization. Four dedicated controller tests verify shared overlapping requests, one startup collection, global close debounce and disabled-saving behavior. Sixteen updater tests, nine Python resource tests, thirteen launcher tests, the workspace suite and Clippy pass. Final packaged Gecko passes twenty integration checks and the homepage suite covers seven cases in isolated and shared file processes, including image persistence, migration, foreign-file rejection and private boundaries.
 
