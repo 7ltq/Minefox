@@ -8,6 +8,7 @@ export class MinefoxHomeChild extends JSWindowActorChild {
     try {
       request = JSON.parse(event.detail);
       if (typeof request.id !== 'string' || request.id.length > 64) return;
+      this.emit({id:request.id,acknowledged:true});
       const state = await this.sendQuery('MinefoxHomeRequest', request);
       this.emit({ id: request.id, state });
     } catch (error) {

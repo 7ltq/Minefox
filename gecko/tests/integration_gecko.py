@@ -748,9 +748,9 @@ def main():
             # Remove the synthetic media flag, then leave the selected tab live.
             with driver.chrome():driver.script("for(const tab of gBrowser.tabs)if(tab._minefoxQAKind==='media')tab.removeAttribute('soundplaying');")
             with driver.chrome():
-                driver.script("window.minefoxQAReclaims=0;window.minefoxQAOriginalReclaim=window.Minefox.reclaimMemory;window.Minefox.reclaimMemory=async()=>{await window.minefoxQAOriginalReclaim();window.minefoxQAReclaims++;};gBrowser.removeTab(Array.from(gBrowser.tabs).find(t=>t._minefoxQAKind==='eligible'));")
+                driver.script("window.minefoxQAReclaims=0;window.minefoxQAMemoryObserver=(subject,topic,data)=>{if(data==='heap-minimize')window.minefoxQAReclaims++;};Services.obs.addObserver(window.minefoxQAMemoryObserver,'memory-pressure');gBrowser.removeTab(Array.from(gBrowser.tabs).find(t=>t._minefoxQAKind==='eligible'));")
                 wait_for('memory reclaim after a tab closes',lambda:driver.script('return window.minefoxQAReclaims;'),timeout=25)
-                driver.script('window.Minefox.reclaimMemory=window.minefoxQAOriginalReclaim;delete window.minefoxQAOriginalReclaim;')
+                driver.script("Services.obs.removeObserver(window.minefoxQAMemoryObserver,'memory-pressure');delete window.minefoxQAMemoryObserver;")
             require(driver.script("return document.getElementById('draft').value;")=='Keep this unsaved draft','Memory reclaim lost active form data')
             return {'pause':result,'states':states,'restored':True,'draft_retained':True,'active_download_protected':True,'tab_close_reclaimed_memory':True}
 

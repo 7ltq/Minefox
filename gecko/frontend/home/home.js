@@ -68,19 +68,33 @@
   const pending = new Map(), listeners = new Set();
   let sequence = 0, writing = 0;
   document.documentElement.dataset.homeSaving = 'false';
-  const legacy = {};
-  try { legacy.appearance = JSON.parse(localStorage.getItem('minefox.home.appearance.v1') || 'null'); } catch {}
-  try { legacy.favorites = JSON.parse(localStorage.getItem('minefox.favorites.v1') || '[]'); } catch {}
+  const readLegacy=()=>{
+    const legacy={};
+    try{legacy.appearance=JSON.parse(localStorage.getItem('minefox.home.appearance.v1')||'null');}catch{}
+    try{legacy.favorites=JSON.parse(localStorage.getItem('minefox.favorites.v1')||'[]');}catch{}
+    return legacy;
+  };
+  const layoutKey='minefox.home.layout.v1';
+  const layoutOnly=value=>{
+    const layout={};
+    if(['midnight','ash','ocean','dusk'].includes(value?.background)||/^#[0-9a-f]{6}$/i.test(value?.background))layout.background=value.background;
+    if(['center','top'].includes(value?.position))layout.position=value.position;
+    for(const key of ['logo','search','shortcuts'])if(typeof value?.[key]==='boolean')layout[key]=value[key];
+    return layout;
+  };
+  let cachedLayout={};
+  try{cachedLayout=layoutOnly(JSON.parse(localStorage.getItem(layoutKey)||'{}'));}catch{}
   const store = window.MinefoxHomeStore = {
     available: false,
-    state: { appearance: legacy.appearance || {}, favorites: legacy.favorites || [] },
+    state: { appearance: cachedLayout, favorites: [] },
     subscribe(callback) { listeners.add(callback); return () => listeners.delete(callback); },
     request(action, data = {}) {
       const promise = new Promise((resolve,reject) => {
         const id = String(++sequence);
         const timer = window.setTimeout(() => { pending.delete(id); reject(Error('New Tab storage did not respond.')); }, 5000);
-        pending.set(id, { resolve, reject, timer });
-        document.dispatchEvent(new CustomEvent('MinefoxHomeRequest', { detail: JSON.stringify({ id, action, ...data }), bubbles: true }));
+        const message=JSON.stringify({id,action,...data});
+        pending.set(id,{resolve,reject,timer,message,action,acknowledged:false});
+        document.dispatchEvent(new CustomEvent('MinefoxHomeRequest',{detail:message,bubbles:true}));
       });
       if (action !== 'read') {
         writing++; document.documentElement.dataset.homeSaving = 'true';
@@ -93,9 +107,11 @@
   window.addEventListener('MinefoxHomeResponse', event => {
     if (typeof event.detail !== 'string' || event.detail.length > 3500000) return;
     let result; try { result = JSON.parse(event.detail); } catch { return; }
-    if (result.ready && !store.available) store.request('read',{legacy}).catch(()=>{});
+    if(result.acknowledged && pending.has(result.id)){pending.get(result.id).acknowledged=true;return;}
+    if(result.ready && !store.available){for(const request of pending.values()){if(request.action==='read'&&!request.acknowledged)document.dispatchEvent(new CustomEvent('MinefoxHomeRequest',{detail:request.message,bubbles:true}));}}
     if (result.state) {
       store.available = true; store.state = result.state;
+      if(!result.state.storageError)try{const layout=JSON.stringify(layoutOnly(result.state.appearance));if(localStorage.getItem(layoutKey)!==layout)localStorage.setItem(layoutKey,layout);}catch{}
       for (const listener of listeners) listener(result.state);
     }
     if (!result.id || !pending.has(result.id)) return;
@@ -106,9 +122,14 @@
   let connecting;
   store.connect = () => connecting ||= (async()=>{
     for(let attempt=0;attempt<3;attempt++){
-      try{return await store.request('read',{legacy});}
+      try{
+        let state=await store.request('read');
+        if(state.needsLegacyMigration){const legacy=readLegacy();if(legacy.appearance||legacy.favorites?.length)state=await store.request('read',{legacy});}
+        return state;
+      }
       catch{await new Promise(resolve=>window.setTimeout(resolve,300));}
     }
+    const legacy=readLegacy();store.state={appearance:legacy.appearance||{},favorites:legacy.favorites||[]};
     return store.state;
   })().finally(()=>{connecting=null;document.documentElement.dataset.homeReady='true';document.documentElement.dataset.homeStorage=store.available?'profile':'local';});
   store.ready=store.connect();
@@ -123,7 +144,7 @@
   const list = document.getElementById('favorite-list'), error = document.getElementById('favorite-error');
   const safeURL = value => { const url = new URL(value); if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password) throw Error(); return url.href; };
   let favorites = [];
-  try { const raw = JSON.parse(localStorage.getItem(KEY) || '[]'); if (Array.isArray(raw)) favorites = raw.filter(item => { try { return typeof item.label === 'string' && item.label.trim() && item.label.length <= 36 && item.url.length <= 8192 && safeURL(item.url); } catch { return false; } }).slice(0,8); } catch {}
+  if(!store) try { const raw = JSON.parse(localStorage.getItem(KEY) || '[]'); if (Array.isArray(raw)) favorites = raw.filter(item => { try { return typeof item.label === 'string' && item.label.trim() && item.label.length <= 36 && item.url.length <= 8192 && safeURL(item.url); } catch { return false; } }).slice(0,8); } catch {}
   const save = async () => {
     try {
       if (store.available) await store.request('favorites', { favorites });
@@ -168,8 +189,8 @@
   const colors = new Set(['midnight', 'ash', 'ocean', 'dusk']);
   const panel = document.getElementById('customize-panel');
   const status = document.getElementById('customize-status');
-  let settings = { ...defaults };
-  try {
+  let settings = { ...defaults, ...store.state.appearance };
+  if(!store) try {
     const saved = JSON.parse(localStorage.getItem(KEY) || '{}');
     if (colors.has(saved.background) || /^#[0-9a-f]{6}$/i.test(saved.background)) settings.background = saved.background;
     if (['center','top'].includes(saved.position)) settings.position = saved.position;

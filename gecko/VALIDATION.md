@@ -1,4 +1,12 @@
-# Minefox 0.21.1 validation
+# Minefox 0.22.0 validation
+
+15 December 2026. Performance-focused homepage initialization and process-wide memory minimization. Four dedicated controller tests verify shared overlapping requests, one startup collection, global close debounce and disabled-saving behavior. Sixteen updater tests, nine Python resource tests, thirteen launcher tests, the workspace suite and Clippy pass. Final packaged Gecko passes twenty integration checks and the homepage suite covers seven cases in isolated and shared file processes, including image persistence, migration, foreign-file rejection and private boundaries.
+
+The signed updater remains active. Clean Windows CI separately checks installation, uninstall and silent update with same-profile restart before publishing. Measured scope and limitations are recorded in [PERFORMANCE.md](PERFORMANCE.md); no general cold-start improvement or process-count reduction is claimed. Existing hardware-acceleration settings and fingerprinting protection are preserved. EXEs remain unsigned by Authenticode.
+
+Evidence: `qa-artifacts/minefox-0.22-final/integration-report.json`, `qa-artifacts/home-state-0.22/`, `qa-artifacts/home-state-shared-0.22/`, `qa-artifacts/home-perf-0.22-final/report.json`.
+
+## Historical Minefox 0.21.1 validation
 
 15 December 2026. Updates download and verify before prompting. A native top banner offers Restart to update; the action honors quit cancellation, starts silent setup with regular application closing, and restarts the same profile with session restoration requested. Per-version MOZ_PURGE_CACHES invalidates retained Gecko startup code; the new browser acknowledges successful initialization. Homepage actors send an explicit ready handshake and record a bounded profile-local connection status without browsing data.
 

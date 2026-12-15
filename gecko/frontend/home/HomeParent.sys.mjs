@@ -5,6 +5,7 @@ let statePromise;
 let loadProblem = null;
 let changes = Promise.resolve();
 let registered = false;
+let connectionReported = false;
 export function registerHomeActors(homeURI, parentURI, childURI) {
   if (registered) return;
   ChromeUtils.registerWindowActor('MinefoxHome', {
@@ -107,7 +108,7 @@ export class MinefoxHomeParent extends JSWindowActorParent {
       let value = isPrivate ? this.privateState ||= view(await load()) : await load();
       value = { ...value, appearance: { ...value.appearance }, favorites: value.favorites.map(item => ({ ...item })) };
       if (request.action === 'read') {
-        if(!isPrivate) await IOUtils.writeJSON(PathUtils.join(PathUtils.profileDir,'minefox-home-status.json'),{connected:true,time:Date.now()},{tmpPath:PathUtils.join(PathUtils.profileDir,'minefox-home-status.json.tmp')});
+        if(!isPrivate && !connectionReported) { await IOUtils.writeJSON(PathUtils.join(PathUtils.profileDir,'minefox-home-status.json'),{connected:true,time:Date.now()},{tmpPath:PathUtils.join(PathUtils.profileDir,'minefox-home-status.json.tmp')}); connectionReported=true; }
         const legacy = request.legacy;
         if (!loadProblem && !isPrivate && !value.legacyImported && legacy && (legacy.appearance || legacy.favorites?.length)) {
           value.appearance = appearance(legacy.appearance);
@@ -115,7 +116,7 @@ export class MinefoxHomeParent extends JSWindowActorParent {
           value.legacyImported = true;
           await persist(value);
         }
-        return view(value);
+        return {...view(value),needsLegacyMigration:!isPrivate&&!loadProblem&&!value.legacyImported};
       }
       if (loadProblem && !isPrivate) {
         if (request.action !== 'resetAppearance') throw Error('Saved New Tab data needs explicit recovery');

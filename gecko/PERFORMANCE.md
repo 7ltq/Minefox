@@ -1,4 +1,24 @@
-# 14 December 2026: controlled process-budget comparison
+# Minefox 0.22.0: homepage and memory coordination
+
+15 December 2026, Windows x64, isolated headless profiles. Compared with 0.21.1, the homepage requests legacy localStorage data only when migration is needed, avoids replaying acknowledged actor requests, and caches only small layout preferences for initial rendering. Wallpaper bytes remain in profile-backed storage. Connection diagnostics and runtime acknowledgements no longer rewrite files for every new tab/window. A process-wide controller coalesces overlapping memory minimization and debounces tab closing across windows.
+
+`gecko/tests/benchmark_home.py` creates a deterministic 1600x900 photo, encodes it through the production wallpaper path (1,351,039 characters), retains a legacy localStorage copy, waits 20 seconds, and opens ten homepage tabs (two warm-up, eight timed). Both bundled signed extensions remain enabled. Values below are process-tree private commitment, not physical resident RAM.
+
+| Photo homepage fixture | 0.21.1 first / reverse order | 0.22 candidate first / reverse order | Final 0.22.0 |
+| --- | ---: | ---: | ---: |
+| Median new-tab ready, ms | 60.047 / 62.100 | 49.427 / 42.791 | 48.408 |
+| After memory minimization, MiB | 774.09 / 782.11 | 742.66 / 737.53 | 738.97 |
+| Reconnect request payload, bytes | 1,351,208 / 1,351,208 | 26 / 26 | 26 |
+| Three overlapping reclaim requests, ms | 178.735 / 184.920 | 86.896 / 89.364 | 82.568 |
+| Process count | 7 / 7 | 7 / 7 | 7 |
+
+These repeated local results support faster own-homepage tabs with a retained legacy photo and lower settled commitment in that scenario. They do not establish faster network websites, desktop cold starts, or fewer processes. Peak loaded commitment varied with collection timing and is not used as the savings claim.
+
+The general local-page benchmark (warm-up plus three measured starts) measured 2.4015 s / 427.48 MiB idle on 0.21.1 versus 2.3396 s / 427.79 MiB on the candidate, both five headless processes. This does not establish a general launch/idle-memory improvement. An experiment disabling unused ActivityStream widget feeds produced no convincing memory saving and was omitted. Hardware-acceleration preferences are preserved. Sandbox, Fission, extension signing and fingerprinting protection remain enabled; protected media processes remain separate. See Mozilla's [process model](https://source.firefox.dev/docs/dom/ipc/process_model.html) for the security boundaries.
+
+Raw local evidence: `qa-artifacts/home-perf-0.21.1/report.json`, `home-perf-0.21.1-reverse/report.json`, `home-perf-candidate/report.json`, `home-perf-candidate-reverse/report.json`, `home-perf-0.22-final/report.json` and `performance-0.21.1-baseline/benchmark.json`, `performance-candidate-general/benchmark.json` (all under `qa-artifacts`). Reproduce against separate packaged versions with `python gecko/tests/benchmark_home.py --browser PATH --driver PATH --output PATH`. Personal browser data was not used.
+
+## Historical 14 December 2026: controlled process-budget comparison
 
 Two sequential isolated runs used the same Minefox 0.19.0 binary, bundled signed uBlock Origin, one warm-up and two measured starts, with 20 seconds to settle. The comparison overrides only `dom.ipc.processCount.webIsolated=1` and `dom.ipc.keepProcessesAlive.privilegedabout=0`. It does not measure newer features being developed after 0.19.0, including Dark Reader. Other development work was running on the PC, and these small samples do not establish a general startup-speed change.
 

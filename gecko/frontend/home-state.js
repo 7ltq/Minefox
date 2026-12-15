@@ -16,7 +16,7 @@
   };
   const ready=()=>{
     IOUtils.readJSON(PathUtils.join(directory.parent.parent.path,'minefox','runtime.json')).then(data=>
-      IOUtils.writeUTF8(PathUtils.join(PathUtils.profileDir,'minefox-runtime-version'),data.version)
+      IOUtils.readUTF8(PathUtils.join(PathUtils.profileDir,'minefox-runtime-version')).catch(()=>null).then(current=>current===data.version?undefined:IOUtils.writeUTF8(PathUtils.join(PathUtils.profileDir,'minefox-runtime-version'),data.version))
     ).catch(console.error);
     const progress={onLocationChange(browser){connect(browser);}};
     gBrowser.addTabsProgressListener(progress);

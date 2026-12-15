@@ -10,24 +10,10 @@
       Services.env.set('MINEFOX_OPEN_IMPORT','');
       window.setTimeout(()=>state.openBrowserImport(),0);
     }
-    state.reclaimMemory=()=>new Promise(resolve=>{
-      Services.obs.notifyObservers(null,'child-mmu-request');
-      Cc['@mozilla.org/memory-reporter-manager;1'].getService(Ci.nsIMemoryReporterManager).minimizeMemoryUsage(()=>resolve(true));
-    });
-    let closeReclaim;
-    const reclaimEnabled=()=>Services.prefs.getBoolPref('minefox.memorySaver.enabled',true)&&Services.prefs.getBoolPref('minefox.memorySaver.reclaimOnClose',true);
-    window.gBrowser.tabContainer.addEventListener('TabClose',()=>{
-      window.clearTimeout(closeReclaim);
-      if(!reclaimEnabled())return;
-      closeReclaim=window.setTimeout(()=>Services.tm.idleDispatchToMainThread(()=>{
-        if(!window.closed&&reclaimEnabled())state.reclaimMemory().catch(error=>console.error(error));
-      }),10000);
-    });
-    window.addEventListener('unload',()=>window.clearTimeout(closeReclaim),{once:true});
-    const startupReclaim=window.setTimeout(()=>{
-      if(Services.prefs.getBoolPref('minefox.memorySaver.enabled',true))Services.tm.idleDispatchToMainThread(()=>state.reclaimMemory());
-    },15000);
-    window.addEventListener('unload',()=>window.clearTimeout(startupReclaim),{once:true});
+    const memory=()=>ChromeUtils.importESModule('resource://minefox-home/MemoryController.sys.mjs');
+    state.reclaimMemory=()=>memory().reclaimMemory();
+    window.gBrowser.tabContainer.addEventListener('TabClose',()=>memory().scheduleCloseReclaim());
+    window.setTimeout(()=>{if(!window.closed)memory().scheduleStartupReclaim();},0);
     state.ublockReady=(async()=>{
       const {AddonManager}=ChromeUtils.importESModule('resource://gre/modules/AddonManager.sys.mjs');
       const id='uBlock0@raymondhill.net';
