@@ -102,13 +102,16 @@
     if (result.error) request.reject(Error(result.error)); else request.resolve(result.state);
   });
   document.documentElement.dataset.homeReady = 'false';
-  document.getElementById('customize').disabled = true;
-  store.ready = store.request('read', { legacy }).catch(() => store.state).then(state => {
-    document.documentElement.dataset.homeStorage = store.available ? 'profile' : 'local';
-    document.documentElement.dataset.homeReady = 'true';
-    document.getElementById('customize').disabled = false;
-    return state;
-  });
+  let connecting;
+  store.connect = () => connecting ||= (async()=>{
+    for(let attempt=0;attempt<3;attempt++){
+      try{return await store.request('read',{legacy});}
+      catch{await new Promise(resolve=>window.setTimeout(resolve,300));}
+    }
+    return store.state;
+  })().finally(()=>{connecting=null;document.documentElement.dataset.homeReady='true';document.documentElement.dataset.homeStorage=store.available?'profile':'local';});
+  store.ready=store.connect();
+
 })();
 
 // Favorites stay in this browser profile; no remote icons or sync requests.
@@ -233,7 +236,8 @@
     const file = upload.files[0]; if (!file) return;
     try {
       if (!['image/png','image/jpeg','image/webp'].includes(file.type) || file.size > 8*1024*1024) throw Error('Choose a PNG, JPEG or WebP image smaller than 8 MB.');
-      if (!store.available) throw Error('Restart Minefox before choosing a wallpaper.');
+      if (!store.available) { status.textContent='Connecting to New Tab storage…'; await store.connect(); }
+      if (!store.available) throw Error('New Tab storage is temporarily unavailable. Reload this tab and try again.');
       // Pass original raster bytes. Canvas extraction is deliberately avoided:
       // fingerprinting protection may replace extracted pixels with noise.
       const image = await new Promise((resolve,reject) => {

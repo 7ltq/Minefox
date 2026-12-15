@@ -48,6 +48,8 @@ jobs:
         run: .\scripts\verify-gecko.ps1
       - name: Verify profile-backed home and protected image encoding
         run: python gecko/tests/home_state_gecko.py --browser dist/Minefox/runtime/MinefoxRuntime.exe --driver .tools/gecko/driver/geckodriver.exe --output qa-artifacts/home-state-ci
+      - name: Verify homepage with shared file process
+        run: python gecko/tests/home_state_gecko.py --browser dist/Minefox/runtime/MinefoxRuntime.exe --driver .tools/gecko/driver/geckodriver.exe --output qa-artifacts/home-state-shared-ci --shared-file-process
       - name: Package and verify every ZIP entry
         run: .\scripts\package.ps1
       - name: Build Windows installer

@@ -11,7 +11,7 @@ export function registerHomeActors(homeURI, parentURI, childURI) {
     parent: { esModuleURI: parentURI },
     child: { esModuleURI: childURI, events: { MinefoxHomeRequest: { wantUntrusted: true } } },
     allFrames: false,
-    remoteTypes: ['file'],
+    remoteTypes: ['file','web','webIsolated'],
     // The parent independently checks exact document identity and accepts only
     // bounded UI state/raster data; no arbitrary path or privileged operation.
     safeForUntrustedWebProcess: true,

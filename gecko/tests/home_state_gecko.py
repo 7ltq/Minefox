@@ -25,11 +25,13 @@ def main():
     parser.add_argument('--browser', type=Path, required=True)
     parser.add_argument('--driver', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--shared-file-process',action='store_true')
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
     run = Path(tempfile.mkdtemp(prefix='home-state-', dir=args.output)).resolve()
     profile = run / 'profile'; profile.mkdir()
     prefs = 'user_pref("privacy.resistFingerprinting",true);\nuser_pref("privacy.resistFingerprinting.randomization.enabled",true);\n'
+    if args.shared_file_process: prefs+='user_pref("browser.tabs.remote.separateFileUriProcess",false);\n'
     (profile / 'user.js').write_text(prefs, encoding='utf-8')
     report = {'status': 'running', 'run': str(run), 'checks': {}}
     report_path = run / 'report.json'
@@ -101,7 +103,9 @@ def main():
         require(request('read')['appearance']['wallpaper']==wallpaper,'Layout update removed wallpaper')
         report['checks']['tab_sync_preserves_wallpaper'] = True
         foreign = run / 'foreign.html'; foreign.write_text('<!doctype html><title>Untrusted fixture</title>',encoding='utf-8')
-        driver.navigate(foreign.as_uri())
+        try: driver.navigate(foreign.as_uri())
+        except Exception as error:
+            if not (args.shared_file_process and 'fileAccessDenied' in str(error)): raise
         with driver.chrome():
             rejected = driver.script("const done=arguments[arguments.length-1];try{const a=gBrowser.selectedBrowser.browsingContext.currentWindowGlobal.getActor('MinefoxHome');Promise.resolve(a.receiveMessage({name:'MinefoxHomeRequest',data:{action:'read'}})).then(()=>done(false),()=>done(true));}catch{done(true);}",asynchronous=True)
         require(rejected is True,'Foreign document was granted a profile bridge')

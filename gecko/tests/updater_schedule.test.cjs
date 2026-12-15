@@ -45,7 +45,8 @@ function harness() {
   return {state,prefs,attributes,timeouts,intervals,cleared,listeners,updater:browser.Minefox.updater};
 }
 async function settled(h) {
-  for(let i=0;i<100;i++){if(!h.updater.busy)return;await new Promise(resolve=>setImmediate(resolve));}
+  const deadline=Date.now()+5000;
+  while(Date.now()<deadline){if(!h.updater.busy)return;await new Promise(resolve=>setTimeout(resolve,5));}
   throw Error('Update check did not settle');
 }
 test('a fresh or failed check clears stale release data and toolbar state',async()=>{

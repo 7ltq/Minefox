@@ -1,4 +1,10 @@
-# Minefox 0.20.0 validation
+# Minefox 0.20.1 validation
+
+15 December 2026. Repair homepage storage startup: explicitly connect already-open homepage actors after browser initialization, support isolated/shared content processes while retaining the exact packaged-document trust check, and retry delayed connections. The customization button is immediately usable; wallpaper selection reconnects instead of requiring a browser restart. Memory cache is capped at 16 MiB and back/forward page caching defaults to zero; navigation may reload pages.
+
+Twenty isolated browser integration checks, seven focused homepage checks, nine resource tests, thirteen launcher tests and fifteen updater tests pass. The schedule test now waits for asynchronous cryptography by elapsed time instead of a race-prone event-loop iteration count. Release installation and uninstall are checked on clean Windows CI. Existing profile data is retained. The independent signed update channel is updated with this release.
+
+## Historical Minefox 0.20.0 validation
 
 Windows x64, 15 December 2026. Black browser chrome, a signed Dark Reader package with black defaults and per-site controls, profile-backed wallpaper/shortcut storage, native identity guards, and a lower same-site process budget. Site isolation and sandboxing remain enabled. Nine Python resource/archive tests, thirteen launcher tests, fifteen updater tests and Clippy pass. Browser integration covers twenty checks; dedicated homepage QA covers seven cases including RFP-safe image encoding, tab synchronization, package relocation, foreign-file rejection and private-window persistence boundaries.
 
