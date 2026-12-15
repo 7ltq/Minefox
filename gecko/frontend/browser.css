@@ -87,3 +87,7 @@
 :root[minefox]{--toolbar-field-border-color-focus:var(--minefox-accent,#93b4e7) !important;--toolbar-field-text-color:var(--minefox-address-text,#edf0f7) !important;--toolbar-field-text-color-focus:var(--minefox-address-text,#edf0f7) !important;--urlbar-background-color:var(--minefox-address,#080808) !important;--urlbar-background-color-focus:var(--minefox-address,#080808) !important}
 :root[minefox]:not([remotecontrol]) #urlbar .urlbar-background{background:var(--minefox-address,#080808) !important}
 :root[minefox] #urlbar[focused] .urlbar-background{border-color:var(--minefox-accent,#93b4e7) !important;outline-color:var(--minefox-accent,#93b4e7) !important}
+
+:root[minefox]{--sidebar-background-color:var(--minefox-sidebar,#000) !important;--sidebar-text-color:var(--minefox-sidebar-text,#edf0f7) !important;--sidebar-toolbar-background:var(--minefox-sidebar,#000) !important}
+:root[minefox] #sidebar-main,:root[minefox] #sidebar-box,:root[minefox] #sidebar-header{background:var(--minefox-sidebar,#000) !important;color:var(--minefox-sidebar-text,#edf0f7) !important}
+:root[minefox] sidebar-main{background:var(--minefox-sidebar,#000) !important;color:var(--minefox-sidebar-text,#edf0f7) !important}

@@ -179,7 +179,7 @@ function initMinefoxPreferences() {
   note(websiteColors, 'Black backgrounds are on by default. Use the Dark Reader toolbar button to turn the effect off for an individual website. Images and videos keep their colors.');
   const palette = group(tabs, 'Browser colors');
   note(palette, 'Choose colors for the browser bars and address focus accent. Changes apply immediately to all windows.');
-  for(const [key,label,fallback] of [['toolbar','Browser bars','#000000'],['address','Address bar','#080808'],['tab','Selected tab','#25272d'],['accent','Address bar accent','#93b4e7']]){
+  for(const [key,label,fallback] of [['toolbar','Browser bars','#000000'],['sidebar','Left sidebar','#000000'],['address','Address bar','#080808'],['tab','Selected tab','#25272d'],['accent','Address bar accent','#93b4e7']]){
     const row=html('label','');row.style.cssText='display:flex;align-items:center;gap:16px;margin:14px 0';
     row.append(html('span',label));
     const color=html('input','',{type:'color',id:'minefox-color-'+key,'aria-label':label});
@@ -189,7 +189,7 @@ function initMinefoxPreferences() {
     for(const input of [color,hex])input.addEventListener('input',()=>{const value=input.value.trim();input.setCustomValidity(/^#[0-9a-f]{6}$/i.test(value)?'':'Enter a six-digit HEX color.');if(input.checkValidity())Services.prefs.setStringPref(pref,value.toLowerCase());});
     Services.prefs.addObserver(pref,refresh);window.addEventListener('unload',()=>Services.prefs.removeObserver(pref,refresh),{once:true});refresh();row.append(color,hex);palette.append(row);
   }
-  action(palette,'Restore browser colors','minefox-reset-colors',()=>{for(const key of ['toolbar','address','tab','accent'])Services.prefs.clearUserPref('minefox.colors.'+key);});
+  action(palette,'Restore browser colors','minefox-reset-colors',()=>{for(const key of ['toolbar','sidebar','address','tab','accent'])Services.prefs.clearUserPref('minefox.colors.'+key);});
   const appearance = group(tabs, 'Browser layout');
   choice(appearance, 'Interface density', 'browser.uidensity', [[0, 'Normal'], [1, 'Compact'], [2, 'Touch']]);
   toggle(appearance, 'Use vertical tabs', 'sidebar.verticalTabs');

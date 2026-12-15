@@ -55,7 +55,7 @@ async function load() {
   })();
   return statePromise;
 }
-const view = value => ({ chromeColors:Object.fromEntries(Object.entries({toolbar:'#000000',address:'#080808',tab:'#25272d',accent:'#93b4e7'}).map(([key,fallback])=>[key,Services.prefs.getStringPref('minefox.colors.'+key,fallback)])), appearance: { ...value.appearance }, favorites: value.favorites.map(item => ({ ...item })), storageError: loadProblem ? 'Saved New Tab data could not be read. Restore defaults to recover; a backup will be kept.' : '' });
+const view = value => ({ chromeColors:Object.fromEntries(Object.entries({toolbar:'#000000',sidebar:'#000000',address:'#080808',tab:'#25272d',accent:'#93b4e7'}).map(([key,fallback])=>[key,Services.prefs.getStringPref('minefox.colors.'+key,fallback)])), appearance: { ...value.appearance }, favorites: value.favorites.map(item => ({ ...item })), storageError: loadProblem ? 'Saved New Tab data could not be read. Restore defaults to recover; a backup will be kept.' : '' });
 async function persist(value) {
   await IOUtils.writeJSON(file(), value, { tmpPath: file()+'.tmp', permissions: 0o600 });
   statePromise = Promise.resolve(value);
@@ -107,7 +107,7 @@ export class MinefoxHomeParent extends JSWindowActorParent {
       // accepted write even if the user immediately closes or leaves that tab.
       if(request.action==='chromeColors'){
         if(isPrivate)throw Error('Change browser colors in a regular window.');
-        const allowed=['toolbar','address','tab','accent'];
+        const allowed=['toolbar','sidebar','address','tab','accent'];
         for(const [key,color] of Object.entries(request.colors||{})){
           if(!allowed.includes(key)||!/^#[0-9a-f]{6}$/i.test(color))throw Error('Invalid browser color');
         }
