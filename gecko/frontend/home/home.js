@@ -93,6 +93,7 @@
   window.addEventListener('MinefoxHomeResponse', event => {
     if (typeof event.detail !== 'string' || event.detail.length > 3500000) return;
     let result; try { result = JSON.parse(event.detail); } catch { return; }
+    if (result.ready && !store.available) store.request('read',{legacy}).catch(()=>{});
     if (result.state) {
       store.available = true; store.state = result.state;
       for (const listener of listeners) listener(result.state);

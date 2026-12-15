@@ -1,4 +1,10 @@
-# Minefox 0.20.1 validation
+# Minefox 0.21.0 validation
+
+15 December 2026. Updates download and verify before prompting. A native top banner offers Restart to update; the action honors quit cancellation, starts silent setup with regular application closing, and restarts the same profile with session restoration requested. Per-version MOZ_PURGE_CACHES invalidates retained Gecko startup code; the new browser acknowledges successful initialization. Homepage actors send an explicit ready handshake and record a bounded profile-local connection status without browsing data.
+
+Twenty isolated browser checks, seven homepage cases, sixteen updater tests, nine Python checks, thirteen launcher tests and Clippy pass locally. Clean Windows installer QA additionally exercises /MINEFOXUPDATE with a synthetic profile and checks automatic same-profile restart. Real installed-profile diagnostics are checked after installation; local cache invalidation is a suspected contributing factor, not a proven sole cause of the earlier failure.
+
+## Historical Minefox 0.20.1 validation
 
 15 December 2026. Repair homepage storage startup: explicitly connect already-open homepage actors after browser initialization, support isolated/shared content processes while retaining the exact packaged-document trust check, and retry delayed connections. The customization button is immediately usable; wallpaper selection reconnects instead of requiring a browser restart. Memory cache is capped at 16 MiB and back/forward page caching defaults to zero; navigation may reload pages.
 

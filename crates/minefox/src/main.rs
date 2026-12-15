@@ -235,7 +235,11 @@ fn run() -> Result<(), String> {
     }
     fs::create_dir_all(&profile).map_err(|error| format!("Cannot create your profile: {error}"))?;
     dark_mode::seed(&profile)?;
+    let cache_version = profile.join("minefox-runtime-version");
+    let purge_caches = fs::read_to_string(&cache_version).ok().as_deref() != Some(VERSION);
     let mut browser = Command::new(runtime.join("MinefoxRuntime.exe"));
+    if purge_caches { browser.env("MOZ_PURGE_CACHES", "1"); }
+
     browser
         .args(browser_arguments(&runtime, &profile, &options))
         .current_dir(&runtime)

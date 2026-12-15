@@ -16,7 +16,7 @@ function sharedFiles() {
   const files = new Map(), removed = [], pending = [], launches = [];
   return {files,removed,pending,launches};
 }
-function windowUpdater(shared, {confirm = false, fail = false} = {}) {
+function windowUpdater(shared, {confirm = false, fail = false, cancelQuit = false} = {}) {
   const {files,removed,pending,launches} = shared;
   const IOUtils = {
     exists:async name=>name.endsWith('unins000.exe') || files.has(name),
@@ -27,16 +27,18 @@ function windowUpdater(shared, {confirm = false, fail = false} = {}) {
     remove:async name=>{removed.push(name);files.delete(name);},
   };
   const updaterState = {ready:true};
+  const nodes=[];let quits=0;
+  const createNode=()=>{const n={style:{},attributes:{},events:{},setAttribute(k,v){this.attributes[k]=v;},addEventListener(k,v){this.events[k]=v;},append(){},after(){},remove(){nodes.splice(nodes.indexOf(this),1);}};nodes.push(n);return n;};
   const createFile = () => ({initWithPath(value){this.path=value;}});
   const context = {
     crypto:crypto.webcrypto,atob,Uint8Array,TextDecoder,Date,
     window:{Minefox:updaterState,setTimeout:()=>1,addEventListener:()=>{}},
-    document:{getElementById:()=>null},
-    Services:{env:{get:()=> 'C:'},prompt:{alert:()=>{},confirm:()=>confirm}},
+    document:{getElementById:id=>id==='navigator-toolbox'?{after(){}}:nodes.find(n=>n.id===id),createXULElement:createNode},
+    Services:{prefs:{setBoolPref(){}},env:{get:()=> 'C:'},obs:{notifyObservers(value){value.data=cancelQuit;}},startup:{quit(){quits++;}},prompt:{alert:()=>{},confirm:()=>confirm}},
     IOUtils,
     PathUtils:{join:(...items)=>items.join('/'),filename:name=>name.split('/').pop()},
-    Ci:{nsIFile:{},nsIProcess:{}},
-    Cc:{
+    Ci:{nsIFile:{},nsIProcess:{},nsISupportsPRBool:{},nsIAppStartup:{eAttemptQuit:1}},
+    Cc:{'@mozilla.org/supports-PRBool;1':{createInstance:()=>({data:false})},
       '@mozilla.org/file/local;1':{createInstance:createFile},
       '@mozilla.org/process/util;1':{createInstance:()=>({init(file){this.path=file.path;},runwAsync(args,count,observer){launches.push({path:this.path,args,count,observer});}})},
     },
@@ -53,7 +55,7 @@ function windowUpdater(shared, {confirm = false, fail = false} = {}) {
   updater.verifyDownload=async()=>true;
   const data={version,size:123,url:'https://github.com/7ltq/Minefox/example.exe'};
   updater.available=data;
-  return {updater,download:()=>updater.download(data,{path:'C:/installed/Minefox'})};
+  return {updater,click:()=>nodes.find(n=>n.attributes.label==='Restart to update').events.command(),quits:()=>quits,download:()=>updater.download(data,{path:'C:/installed/Minefox'})};
 }
 async function until(predicate) {
   for(let i=0;i<100;i++){if(predicate())return;await new Promise(resolve=>setImmediate(resolve));}
@@ -85,18 +87,21 @@ test('concurrent windows retain each other’s active and recent downloads',asyn
   for(const name of [marked,recent,folder,legacy,`${directory}/personal.exe`])assert.ok(shared.files.has(name));
   shared.pending.forEach(item=>item.resolve());
   await Promise.all([first,second]);
-  for(const name of [firstTarget,secondTarget]){assert.ok(!shared.files.has(name));assert.ok(!shared.files.has(name+'.active'));}
+  for(const name of [firstTarget,secondTarget]){assert.ok(shared.files.has(name));assert.ok(shared.files.has(name+'.active'));}
 });
-test('installer target remains marked until the launched process exits',async()=>{
-  const shared=sharedFiles(), run=windowUpdater(shared,{confirm:true}).download();
-  await until(()=>shared.pending.length===1);shared.pending[0].resolve();await run;
-  const target=shared.pending[0].target;
-  assert.equal(shared.launches.length,1);
-  assert.ok(shared.files.has(target));assert.ok(shared.files.has(target+'.active'));
-  shared.launches[0].observer.observe();
-  await until(()=>!shared.files.has(target+'.active'));
-  assert.ok(!shared.files.has(target));
+test('verified update waits for the banner action, then starts silent setup and regular quit',async()=>{
+ const shared=sharedFiles(),h=windowUpdater(shared),run=h.download();
+ await until(()=>shared.pending.length===1);shared.pending[0].resolve();await run;
+ assert.equal(shared.launches.length,0);assert.equal(h.quits(),0);
+ await h.click();assert.equal(shared.launches.length,1);assert.equal(h.quits(),1);
+ assert.ok(shared.launches[0].args.includes('/VERYSILENT'));assert.ok(shared.launches[0].args.includes('/MINEFOXUPDATE=1'));
 });
+test('cancelled normal quit does not launch setup',async()=>{
+ const shared=sharedFiles(),h=windowUpdater(shared,{cancelQuit:true}),run=h.download();
+ await until(()=>shared.pending.length===1);shared.pending[0].resolve();await run;
+ await h.click();assert.equal(shared.launches.length,0);assert.equal(h.quits(),0);
+});
+
 test('failed download removes only its own target and active marker',async()=>{
   const shared=sharedFiles(), run=windowUpdater(shared,{fail:true}).download();
   await until(()=>shared.pending.length===1);

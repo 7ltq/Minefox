@@ -16,6 +16,7 @@ export class MinefoxHomeChild extends JSWindowActorChild {
     }
   }
   receiveMessage(message) {
+    if (message.name === 'MinefoxHomeInit') this.emit({ ready: true });
     if (message.name === 'MinefoxHomeChanged') this.emit({ state: message.data });
   }
 }

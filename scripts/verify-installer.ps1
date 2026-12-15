@@ -36,6 +36,26 @@ try {
     $link = (New-Object -ComObject WScript.Shell).CreateShortcut($shortcut)
     if ($link.TargetPath -ne (Join-Path $app 'Minefox.exe')) { throw 'Shortcut targets the wrong application' }
     if (-not (Test-Path -LiteralPath (Join-Path $app 'source/installer/minefox.iss'))) { throw 'Corresponding installer source is missing' }
+    # Exercise the actual silent-update entrypoint and automatic same-profile restart.
+    Set-Content -LiteralPath (Join-Path $profile 'prefs.js') -Value '// Synthetic update profile'
+    Set-Content -LiteralPath (Join-Path $profile 'minefox-runtime-version') -Value '0.20.1'
+    $previousHeadless = $env:MOZ_HEADLESS
+    try {
+        $env:MOZ_HEADLESS = '1'
+        $upgrade = Start-Process -FilePath $installer -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/DIR=`"$app`"",'/MINEFOXUPDATE=1',"/MINEFOXPROFILE=`"$profile`"") -WindowStyle Hidden -Wait -PassThru
+        if ($upgrade.ExitCode -ne 0) { throw 'Silent update failed' }
+        $deadline = [DateTime]::UtcNow.AddSeconds(35)
+        $ack = Join-Path $profile 'minefox-runtime-version'
+        while ([DateTime]::UtcNow -lt $deadline) {
+            if ((Get-Content -LiteralPath $ack -Raw -ErrorAction SilentlyContinue).Trim() -eq $version) { break }
+            Start-Sleep -Milliseconds 250
+        }
+        if ((Get-Content -LiteralPath $ack -Raw).Trim() -ne $version) { throw 'Update did not restart the same synthetic profile' }
+    } finally {
+        $env:MOZ_HEADLESS = $previousHeadless
+        $qaRoot = [IO.Path]::GetFullPath($app) + '\'
+        Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -and $_.ExecutablePath.StartsWith($qaRoot,[StringComparison]::OrdinalIgnoreCase) } | ForEach-Object { Stop-Process -Id $_.ProcessId -ErrorAction SilentlyContinue }
+    }
     $uninstaller = Join-Path $app 'unins000.exe'
     $uninstall = Start-Process -FilePath $uninstaller -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/LOG=`"$(Join-Path $run 'uninstall.log')`"") -WindowStyle Hidden -Wait -PassThru
     if ($uninstall.ExitCode -ne 0) { throw "Uninstaller exit code: $($uninstall.ExitCode)" }

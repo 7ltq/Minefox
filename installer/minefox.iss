@@ -79,3 +79,12 @@ Root: HKCU; Subkey: Software\Classes\MinefoxURL\shell\open\command; ValueType: s
 Filename: {app}\Minefox.exe; Description: Launch Minefox; Flags: nowait postinstall skipifsilent
 
 ; Profiles live outside {app}. There is deliberately no profile-delete action.
+
+[Run]
+Filename: {app}\Minefox.exe; Parameters: "--profile-dir ""{param:MINEFOXPROFILE|}"""; Flags: nowait; Check: IsMinefoxUpdate
+
+[Code]
+function IsMinefoxUpdate: Boolean;
+begin
+  Result := ExpandConstant('{param:MINEFOXUPDATE|0}') = '1';
+end;

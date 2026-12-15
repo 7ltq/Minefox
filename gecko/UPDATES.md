@@ -2,7 +2,7 @@
 
 Installed Windows copies check the Minefox preview channel once a day, starting 30 seconds after opening a browser window, with a lightweight hourly timer for long-running windows. No separate updater process stays running. The check can be disabled under Settings → Tabs and browsing → Minefox updates. The Minefox toolbar menu also offers a manual check and displays the result.
 
-A newer release marks the Minefox toolbar button. Download and installation require confirmation. Portable copies continue to use release ZIPs. Older Minefox releases need the new installer once to obtain this updater.
+A newer release marks the Minefox toolbar button. Updates download and verify automatically. A top banner offers Restart to update; confirmation then closes Minefox normally, runs setup silently and restarts the same profile. Portable copies continue to use release ZIPs. Older Minefox releases need the new installer once to obtain this updater.
 
 The channel is `https://github.com/7ltq/Minefox/releases/download/update-channel/update.json`. Its envelope contains base64-encoded JSON and an RSA/SHA-256 signature. The public verification key is embedded in trusted browser chrome. Metadata is size-limited, expires, and names one exact Minefox release installer URL, size and SHA-256 digest. The installed version must be older. Installer bytes are checked before setup is launched. The installer asks the user to close the browser when necessary; profiles remain outside its application directory. No signature check for extensions or Gecko sandbox setting is relaxed.
 
@@ -20,6 +20,6 @@ Publish that file as the `update.json` asset of the `update-channel` release. Re
 
 The private key is encrypted with Windows DPAPI for the current user at `%LOCALAPPDATA%\MinefoxRelease\update-key.dpapi`, outside build caches and Git. Preserve this file and the Windows user profile needed to decrypt it. It is not included in packages or CI. The committed `gecko/frontend/update-key.json` is public. Do not generate a replacement key casually: existing clients trust the original.
 
-Fifteen Node tests cover signed valid/invalid envelopes, tampering, expiry, destination, schema and limits. Gecko integration verifies initialization and rejection, and the optional `MINEFOX_QA_UPDATE_FIXTURE` / `MINEFOX_QA_UPDATE_INSTALLER` fixtures exercise the production key and actual installer hash without executing it. Installation/uninstallation is checked separately by the clean Windows CI job.
+Sixteen Node tests cover signed valid/invalid envelopes, tampering, expiry, destination, schema and limits. Gecko integration verifies initialization and rejection, and the optional `MINEFOX_QA_UPDATE_FIXTURE` / `MINEFOX_QA_UPDATE_INSTALLER` fixtures exercise the production key and actual installer hash without executing it. Installation/uninstallation is checked separately by the clean Windows CI job.
 
 Downloads use separate UUID paths and active markers for concurrent windows. Only old, inactive cache files are pruned. If Minefox exits while setup runs, a marked file may be retained rather than risking deletion of an active installer. Successful checks are throttled daily; failures retry after an hour.

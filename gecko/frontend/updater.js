@@ -55,7 +55,7 @@
         toolbar?.setAttribute("update-available", "true");
         toolbar?.setAttribute("tooltiptext", `Minefox ${data.version} is available`);
         setStatus(`Minefox ${data.version} is available`);
-        if (interactive && Services.prompt.confirm(window,'Minefox update',`Minefox ${data.version} is available. Download and verify the update?`)) await updater.download(data,runtime.parent);
+        await updater.download(data,runtime.parent,interactive);
         return {current,latest:data.version,newer:true};
       } catch (error) { clearAvailable(); setStatus('Update could not be verified. Try again later.'); return {error:true}; }
       finally { updater.busy = false; }
@@ -73,11 +73,12 @@
         if (actual !== data.sha256 || Date.parse(data.expires) <= Date.now()) throw Error('Update integrity rejected');
         return true;
     };
-    updater.download = async (data, app) => {
+    updater.download = async (data, app, interactive = true) => {
+      if(updater.readyUpdate?.version===data.version)return;
       // Recheck authenticated metadata before any download or executable launch.
       if (data !== updater.available) throw Error('No verified update selected');
       if (!await IOUtils.exists(PathUtils.join(app.path,'unins000.exe'))) {
-        Services.prompt.alert(window,'Portable Minefox','Use the portable ZIP from the Minefox release page to update this copy.'); return;
+        if (interactive) Services.prompt.alert(window,'Portable Minefox','Use the portable ZIP from the Minefox release page to update this copy.'); return;
       }
       const directory = PathUtils.join(Services.env.get('LOCALAPPDATA'),'Minefox','Updates');
       await IOUtils.makeDirectory(directory,{permissions:0o700});
@@ -109,13 +110,27 @@
         await updater.verifyDownload(target,data);
         const file = Cc['@mozilla.org/file/local;1'].createInstance(Ci.nsIFile); file.initWithPath(target);
         setStatus(`Minefox ${data.version} is ready to install`);
-        if (!Services.prompt.confirm(window,'Install Minefox update','The update is verified. Start the installer now? Save your work first; the installer may ask you to close Minefox.')) {
-          setStatus(`Minefox ${data.version} is available`); return;
+        const install = async () => {
+          await updater.verifyDownload(target,data);
+          const cancelled=Cc['@mozilla.org/supports-PRBool;1'].createInstance(Ci.nsISupportsPRBool);
+          Services.obs.notifyObservers(cancelled,'quit-application-requested','restart');
+          if(cancelled.data)return;
+          const process = Cc['@mozilla.org/process/util;1'].createInstance(Ci.nsIProcess); process.init(file);
+          const args=[`/DIR=${app.path}`,'/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/CLOSEAPPLICATIONS','/MINEFOXUPDATE=1',`/MINEFOXPROFILE=${PathUtils.profileDir}`];
+          Services.prefs.setBoolPref('browser.sessionstore.resume_session_once',true);
+          process.runwAsync(args,args.length,null,false);
+          Services.startup.quit(Ci.nsIAppStartup.eAttemptQuit);
+        };
+        updater.readyUpdate=data;
+        document.getElementById('minefox-update-banner')?.remove();
+        let banner=null;
+        if(!banner){
+          banner=document.createXULElement('hbox');banner.id='minefox-update-banner';banner.setAttribute('align','center');
+          banner.style.cssText='padding:8px 12px;background:#223044;color:#edf0f7;gap:12px;';
+          const label=document.createXULElement('label');label.setAttribute('value',`Minefox ${data.version} is ready. Restart to finish updating.`);label.setAttribute('flex','1');
+          const button=document.createXULElement('button');button.setAttribute('label','Restart to update');button.addEventListener('command',()=>install().catch(console.error));
+          banner.append(label,button);document.getElementById('navigator-toolbox').after(banner);
         }
-        const process = Cc['@mozilla.org/process/util;1'].createInstance(Ci.nsIProcess); process.init(file);
-        // Keep the marker until setup exits. If the browser exits first, retain
-        // the marker rather than risk another copy deleting a running setup.
-        process.runwAsync([`/DIR=${app.path}`,'/NORESTART'],2,{observe:()=>{cleanup();}},false);
         launched = true;
       } catch (error) {
         if (download) await download.finalize(true).catch(()=>{});

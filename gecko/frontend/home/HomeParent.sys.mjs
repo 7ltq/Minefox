@@ -107,6 +107,7 @@ export class MinefoxHomeParent extends JSWindowActorParent {
       let value = isPrivate ? this.privateState ||= view(await load()) : await load();
       value = { ...value, appearance: { ...value.appearance }, favorites: value.favorites.map(item => ({ ...item })) };
       if (request.action === 'read') {
+        if(!isPrivate) await IOUtils.writeJSON(PathUtils.join(PathUtils.profileDir,'minefox-home-status.json'),{connected:true,time:Date.now()},{tmpPath:PathUtils.join(PathUtils.profileDir,'minefox-home-status.json.tmp')});
         const legacy = request.legacy;
         if (!loadProblem && !isPrivate && !value.legacyImported && legacy && (legacy.appearance || legacy.favorites?.length)) {
           value.appearance = appearance(legacy.appearance);

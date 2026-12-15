@@ -42,6 +42,7 @@ function harness() {
     },
   };
   vm.runInNewContext(source,context);
+  browser.Minefox.updater.download=async()=>{};
   return {state,prefs,attributes,timeouts,intervals,cleared,listeners,updater:browser.Minefox.updater};
 }
 async function settled(h) {

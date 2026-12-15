@@ -15,6 +15,9 @@
     if(global?.documentURI.spec===home){try{global.getActor('MinefoxHome').sendAsyncMessage('MinefoxHomeInit',{});}catch(error){console.error(error);}}
   };
   const ready=()=>{
+    IOUtils.readJSON(PathUtils.join(directory.parent.parent.path,'minefox','runtime.json')).then(data=>
+      IOUtils.writeUTF8(PathUtils.join(PathUtils.profileDir,'minefox-runtime-version'),data.version)
+    ).catch(console.error);
     const progress={onLocationChange(browser){connect(browser);}};
     gBrowser.addTabsProgressListener(progress);
     for(const browser of gBrowser.browsers)connect(browser);
