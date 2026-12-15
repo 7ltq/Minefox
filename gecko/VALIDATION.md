@@ -1,3 +1,7 @@
+# Minefox 0.23.1
+
+Browser colors are available directly in the New Tab pencil panel, with preset swatches and custom HEX entry. Requests use the existing exact-document actor trust boundary; private windows cannot change global browser colors. Seven homepage regression cases pass.
+
 # Minefox 0.23.0 validation
 
 Browser bars, address background, selected tab and focus accent have live profile color controls under Tabs & appearance. Light colors select contrasting toolbar/address/tab text. Gecko 162 class-based URL bar selectors and current theme tokens are used. Existing hardware acceleration choices remain untouched.

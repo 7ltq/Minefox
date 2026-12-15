@@ -285,3 +285,21 @@
   store.ready.then(update);
   apply();
 })();
+
+(() => {
+ const panel=document.getElementById('customize-panel'),store=window.MinefoxHomeStore;
+ const section=document.createElement('section'),title=document.createElement('h3');title.textContent='Browser colors';section.append(title);
+ const palette=['#000000','#18191d','#30343b','#f5f5f7','#ffffff','#93b4e7','#0071e3','#ad8bea','#e68aaf','#e69d62','#67b39a'];
+ for(const [key,label] of [['toolbar','Browser bars'],['address','Address bar'],['tab','Selected tab'],['accent','Address accent']]){
+  const row=document.createElement('div');row.className='browser-color-row';
+  const name=document.createElement('label');name.textContent=label;
+  const hex=document.createElement('input');hex.type='text';hex.maxLength=7;hex.id='chrome-color-'+key;hex.setAttribute('aria-label',label+' HEX');hex.spellcheck=false;name.htmlFor=hex.id;
+  const choices=document.createElement('div');choices.className='browser-color-swatches';
+  const save=async color=>{try{await store.request('chromeColors',{colors:{[key]:color}});hex.setCustomValidity('');}catch{hex.setCustomValidity('Use a regular window and a six-digit HEX color.');hex.reportValidity();}};
+  for(const color of palette){const button=document.createElement('button');button.type='button';button.style.background=color;button.title=color;button.setAttribute('aria-label',label+' '+color);button.addEventListener('click',()=>save(color));choices.append(button);}
+  hex.addEventListener('change',()=>{if(/^#[0-9a-f]{6}$/i.test(hex.value))save(hex.value);else{hex.setCustomValidity('Enter a six-digit HEX color.');hex.reportValidity();}});
+  store.subscribe(state=>{if(state.chromeColors?.[key])hex.value=state.chromeColors[key];});
+  row.append(name,hex,choices);section.append(row);
+ }
+ panel.insertBefore(section,panel.querySelector('section'));
+})();

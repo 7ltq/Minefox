@@ -55,7 +55,7 @@ async function load() {
   })();
   return statePromise;
 }
-const view = value => ({ appearance: { ...value.appearance }, favorites: value.favorites.map(item => ({ ...item })), storageError: loadProblem ? 'Saved New Tab data could not be read. Restore defaults to recover; a backup will be kept.' : '' });
+const view = value => ({ chromeColors:Object.fromEntries(Object.entries({toolbar:'#000000',address:'#080808',tab:'#25272d',accent:'#93b4e7'}).map(([key,fallback])=>[key,Services.prefs.getStringPref('minefox.colors.'+key,fallback)])), appearance: { ...value.appearance }, favorites: value.favorites.map(item => ({ ...item })), storageError: loadProblem ? 'Saved New Tab data could not be read. Restore defaults to recover; a backup will be kept.' : '' });
 async function persist(value) {
   await IOUtils.writeJSON(file(), value, { tmpPath: file()+'.tmp', permissions: 0o600 });
   statePromise = Promise.resolve(value);
@@ -99,15 +99,23 @@ export class MinefoxHomeParent extends JSWindowActorParent {
   async receiveMessage(message) {
     if (message.name !== 'MinefoxHomeRequest' || !this.trusted()) throw Error('Untrusted New Tab request');
     const request = message.data;
-    if (!request || !['read','appearance','favorites','wallpaper','resetAppearance'].includes(request.action)) throw Error('Unsupported request');
+    if (!request || !['read','appearance','favorites','wallpaper','resetAppearance','chromeColors'].includes(request.action)) throw Error('Unsupported request');
     clients.add(this);
     const isPrivate = this.isPrivate;
     return serialize(async () => {
       // Validation above binds the request to its initiating document. Finish an
       // accepted write even if the user immediately closes or leaves that tab.
+      if(request.action==='chromeColors'){
+        if(isPrivate)throw Error('Change browser colors in a regular window.');
+        const allowed=['toolbar','address','tab','accent'];
+        for(const [key,color] of Object.entries(request.colors||{})){
+          if(!allowed.includes(key)||!/^#[0-9a-f]{6}$/i.test(color))throw Error('Invalid browser color');
+        }
+        for(const [key,color] of Object.entries(request.colors||{}))Services.prefs.setStringPref('minefox.colors.'+key,color.toLowerCase());
+      }
       let value = isPrivate ? this.privateState ||= view(await load()) : await load();
       value = { ...value, appearance: { ...value.appearance }, favorites: value.favorites.map(item => ({ ...item })) };
-      if (request.action === 'read') {
+      if (request.action === 'read' || request.action === 'chromeColors') {
         if(!isPrivate && !connectionReported) { await IOUtils.writeJSON(PathUtils.join(PathUtils.profileDir,'minefox-home-status.json'),{connected:true,time:Date.now()},{tmpPath:PathUtils.join(PathUtils.profileDir,'minefox-home-status.json.tmp')}); connectionReported=true; }
         const legacy = request.legacy;
         if (!loadProblem && !isPrivate && !value.legacyImported && legacy && (legacy.appearance || legacy.favorites?.length)) {
