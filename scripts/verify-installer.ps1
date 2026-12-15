@@ -42,7 +42,8 @@ try {
     $previousHeadless = $env:MOZ_HEADLESS
     try {
         $env:MOZ_HEADLESS = '1'
-        $upgrade = Start-Process -FilePath $installer -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/DIR=`"$app`"",'/MINEFOXUPDATE=1',"/MINEFOXPROFILE=`"$profile`"") -WindowStyle Hidden -Wait -PassThru
+        $upgrade = Start-Process -FilePath $installer -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/DIR=`"$app`"",'/MINEFOXUPDATE=1',"/MINEFOXPROFILE=`"$profile`"") -WindowStyle Hidden -PassThru
+        if (-not $upgrade.WaitForExit(60000)) { throw 'Silent setup did not exit within 60 seconds' }
         if ($upgrade.ExitCode -ne 0) { throw 'Silent update failed' }
         $deadline = [DateTime]::UtcNow.AddSeconds(35)
         $ack = Join-Path $profile 'minefox-runtime-version'

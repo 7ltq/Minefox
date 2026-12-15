@@ -1,4 +1,4 @@
-# Minefox 0.21.0 validation
+# Minefox 0.21.1 validation
 
 15 December 2026. Updates download and verify before prompting. A native top banner offers Restart to update; the action honors quit cancellation, starts silent setup with regular application closing, and restarts the same profile with session restoration requested. Per-version MOZ_PURGE_CACHES invalidates retained Gecko startup code; the new browser acknowledges successful initialization. Homepage actors send an explicit ready handshake and record a bounded profile-local connection status without browsing data.
 

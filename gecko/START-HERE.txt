@@ -1,6 +1,6 @@
-Minefox 0.21.0 - Windows x64 preview
+Minefox 0.21.1 - Windows x64 preview
 
-Installer: run Minefox-Setup-0.21.0-windows-x64.exe.
+Installer: run Minefox-Setup-0.21.1-windows-x64.exe.
 Portable ZIP: extract the entire folder and start Minefox.exe.
 Use the launcher, not the internal engine executable.
 
