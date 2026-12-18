@@ -113,6 +113,14 @@ def main():
         wait_for('sidebar HEX',lambda:driver.script("return document.querySelector('#chrome-color-sidebar').value==='#1a2b3c';"))
         driver.click('#close-customize')
         report['checks']['lazy_pickers_bounded_response_and_strict_validation'] = True
+        photo = run / 'picker-fixture.png'
+        photo.write_bytes(solid_png())
+        driver.click('#customize')
+        element = driver.command('POST','/element',{'using':'css selector','value':'#wallpaper-file'})
+        driver.command('POST','/element/'+element['element-6066-11e4-a52e-4f735466cecf']+'/value',{'text':str(photo)})
+        wait_for('normal wallpaper upload',lambda:driver.script("return document.documentElement.dataset.homeSaving==='false' && document.querySelector('#customize-status').textContent==='Wallpaper saved.';"))
+        driver.click('#close-customize')
+        require(driver.script("return document.documentElement.hasAttribute('has-wallpaper');"),'Picker did not display wallpaper')
         first = driver.command('GET','/window')
         second = driver.command('POST','/window/new',{'type':'tab'})['handle']
         driver.command('POST','/window',{'handle':second}); driver.navigate(home)

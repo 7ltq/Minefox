@@ -213,7 +213,7 @@
   let settings = { ...defaults, ...store.state.appearance };
   let displayedWallpaper = '', objectURL;
   const syncWallpaper = () => {
-    const next = document.hidden ? '' : settings.wallpaper;
+    const next = settings.wallpaper;
     if (displayedWallpaper === next) return;
     if (objectURL) URL.revokeObjectURL(objectURL);
     objectURL = next instanceof Blob ? URL.createObjectURL(next) : null;
@@ -291,7 +291,12 @@
       const image = await new Promise((resolve,reject) => {
         const reader = new FileReader(); reader.onload = () => resolve(reader.result); reader.onerror = reject; reader.readAsDataURL(file);
       });
-      await store.request('wallpaper', { image, display: true }); status.textContent = '';
+      status.textContent = 'Saving wallpaper…';
+      // Use the portable image response for the tab that chose the file.
+      // Other tabs can continue sharing the cached Blob.
+      await store.request('wallpaper', { image });
+      status.textContent = 'Wallpaper saved.';
+
     } catch (error) { status.textContent = error.message || 'This image could not be opened.'; }
     finally { upload.value = ''; }
   });
