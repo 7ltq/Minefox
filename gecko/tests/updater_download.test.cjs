@@ -109,3 +109,12 @@ test('failed download removes only its own target and active marker',async()=>{
   const target=shared.pending[0].target;
   assert.deepEqual(new Set(shared.removed),new Set([target,target+'.active']));
 });
+
+test('repeated restart clicks share the in-flight verification and launch once',async()=>{
+  const shared=sharedFiles(),h=windowUpdater(shared),run=h.download();
+  await until(()=>shared.pending.length===1);
+  shared.pending[0].resolve();await run;
+  await Promise.all([h.click(),h.click()]);
+  assert.equal(shared.launches.length,1);
+  assert.equal(h.quits(),1);
+});

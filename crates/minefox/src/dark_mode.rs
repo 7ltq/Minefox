@@ -3,6 +3,10 @@ use std::{fs, path::Path};
 
 pub fn seed(profile: &Path) -> Result<(), String> {
     const ID: &str = "addon@darkreader.org";
+    // A successful initial seed is permanent. Do not parse the entire add-on
+    // registry on every launch or recreate settings a user has since cleared.
+    let marker = profile.join("minefox-dark-mode-seeded.json");
+    if marker.is_file() { return Ok(()); }
     // Existing extension settings belong to the user, including IDB-backed ones.
     if let Ok(bytes) = fs::read(profile.join("extensions.json")) {
         if let Ok(data) = serde_json::from_slice::<serde_json::Value>(&bytes) {
@@ -26,7 +30,7 @@ pub fn seed(profile: &Path) -> Result<(), String> {
     let mut file = fs::OpenOptions::new().write(true).create_new(true).open(destination)
         .map_err(|e| e.to_string())?;
     file.write_all(&serde_json::to_vec(&data).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
-    fs::write(profile.join("minefox-dark-mode-seeded.json"),b"{\"version\":1}").map_err(|e| e.to_string())
+    fs::write(marker,b"{\"version\":1}").map_err(|e| e.to_string())
 }
 
 #[cfg(test)]
@@ -42,6 +46,9 @@ mod tests {
         assert_eq!(value["syncSettings"],false);
         fs::write(&file,b"user choice").unwrap();seed(&root).unwrap();
         assert_eq!(fs::read(&file).unwrap(),b"user choice");
+        fs::remove_file(&file).unwrap();
+        seed(&root).unwrap();
+        assert!(!file.exists(), "Cleared extension settings must stay cleared");
         let _=fs::remove_dir_all(root);
     }
 }

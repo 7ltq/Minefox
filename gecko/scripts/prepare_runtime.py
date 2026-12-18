@@ -12,6 +12,7 @@ import json
 import shutil
 import subprocess
 import sys
+import tempfile
 import urllib.request
 import uuid
 from datetime import datetime, timezone
@@ -129,12 +130,22 @@ def prepare(output: Path, launcher: Path) -> Path:
         download.replace(installer)
     if sha256(installer) != lock["installer_sha256"]:
         raise RuntimeError("Cached Mozilla installer checksum mismatch")
-    core = cache / f"firefox-{lock['version']}-{lock['locale']}" / "core"
-    if not core.exists():
-        seven_zip = shutil.which("7z")
-        if not seven_zip:
-            raise RuntimeError("7-Zip is required to extract the Mozilla installer; it will not be executed")
-        subprocess.run([seven_zip, "x", str(installer), f"-o{core.parent}", "-y", "-bso0", "-bsp0"], check=True)
+    seven_zip = shutil.which("7z")
+    if not seven_zip:
+        raise RuntimeError("7-Zip is required to extract the Mozilla installer; it will not be executed")
+    # Only the installer is hash-pinned. A previously unpacked directory can
+    # contain modified DLLs or stale files, so never package a cached tree.
+    with tempfile.TemporaryDirectory(prefix="verified-", dir=cache) as temp:
+        subprocess.run([seven_zip, "x", str(installer), f"-o{temp}", "-y", "-bso0", "-bsp0"], check=True)
+        core = Path(temp) / "core"
+        # Preserve a first extraction for developers running the archive tests.
+        fixture = cache / f"firefox-{lock['version']}-{lock['locale']}"
+        if not fixture.exists():
+            shutil.copytree(core, fixture / "core")
+        return package_core(output, launcher, lock, core, cache)
+
+
+def package_core(output: Path, launcher: Path, lock: dict, core: Path, cache: Path) -> Path:
     if not (core / "firefox.exe").is_file():
         raise RuntimeError("The Mozilla runtime was not extracted")
     if not launcher.is_file():
@@ -192,7 +203,7 @@ def prepare(output: Path, launcher: Path) -> Path:
     config = configparser.ConfigParser(interpolation=None)
     config.optionxform = str
     config.read_string(ini)
-    if config["App"]["Version"] != lock["version"]:
+    if config["App"]["Version"] != lock["version"] or config["App"]["SourceStamp"] != lock["source_revision"]:
         raise RuntimeError("The runtime version does not match the pinned source")
     config["App"]["Name"] = "Minefox"
     config["App"]["Vendor"] = "Minefox"
@@ -208,7 +219,7 @@ def prepare(output: Path, launcher: Path) -> Path:
         icons.mkdir(parents=True, exist_ok=True)
         shutil.copy2(icon, icons / "main-window.ico")
     manifest = {
-        "application": "Minefox", "version": "0.23.2", "engine": "Gecko",
+        "application": "Minefox", "version": "0.24.0", "engine": "Gecko",
         "firefox_version": lock["version"], "locale": lock["locale"],
         "upstream_source_revision": lock["source_revision"], "upstream_installer_url": lock["installer_url"],
         "upstream_installer_sha256": lock["installer_sha256"],

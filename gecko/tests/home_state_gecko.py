@@ -71,11 +71,21 @@ def main():
         if log: log.close(); log = None
 
     def request(action, **data):
-        return driver.script("const a=arguments[0],d=arguments[1],done=arguments[arguments.length-1];window.MinefoxHomeStore.request(a,d).then(done,e=>done({error:String(e)}));", action,data,asynchronous=True)
+        return driver.script("const a=arguments[0],d=arguments[1],done=arguments[arguments.length-1];window.MinefoxHomeStore.request(a,d).then(done,e=>done({rejected:String(e)}));", action,data,asynchronous=True)
 
     try:
         home = start(args.browser.resolve())
         report['checks']['exact_home_actor_initialized'] = True
+        blocked = driver.script('''
+            const done=arguments[arguments.length-1];
+            document.addEventListener('securitypolicyviolation',e=>done(e.effectiveDirective.startsWith('script-src')), {once:true});
+            const script=document.createElement('script');
+            script.textContent="document.documentElement.dataset.untrusted='ran'";
+            document.head.append(script);
+            if(document.documentElement.dataset.untrusted) done(false);
+        ''',asynchronous=True)
+        require(blocked,'New Tab allowed an inline script')
+        report['checks']['inline_script_blocked'] = True
         legacy = {'background':'ocean','position':'top','logo':False,'search':True,'shortcuts':True,'wallpaper':''}
         driver.script("localStorage.setItem('minefox.home.appearance.v1',JSON.stringify(arguments[0]));localStorage.setItem('minefox.favorites.v1',JSON.stringify([{label:'Fixture',url:'https://example.com/'}]));",legacy)
         driver.navigate(home)
@@ -86,20 +96,40 @@ def main():
         data = request('appearance',appearance={'background':'#193858'})
         require(data['appearance']['background']=='#193858','HEX color patch failed')
         data = request('wallpaper',image='data:image/png;base64,'+base64.b64encode(solid_png()).decode())
-        require('error' not in data,f'Native wallpaper encoding failed: {data}')
+        require('rejected' not in data,f'Native wallpaper encoding failed: {data}')
         wallpaper = data['appearance']['wallpaper']
         with driver.chrome():
             pixel = driver.script("const src=arguments[0],done=arguments[arguments.length-1],img=new window.Image();img.onload=()=>{const canvas=document.createElementNS('http://www.w3.org/1999/xhtml','canvas');canvas.width=canvas.height=1;const ctx=canvas.getContext('2d');ctx.drawImage(img,0,0,1,1);done({rgb:Array.from(ctx.getImageData(0,0,1,1).data).slice(0,3),width:img.naturalWidth,height:img.naturalHeight,rfp:Services.prefs.getBoolPref('privacy.resistFingerprinting')});};img.onerror=()=>done({error:'decode'});img.src=src;",wallpaper,asynchronous=True)
         require(pixel['rfp'] is True and all(abs(a-b)<=5 for a,b in zip(pixel['rgb'],[45,76,114])),f'Wallpaper pixels corrupted with RFP: {pixel}')
         report['checks']['rfp_kept_and_wallpaper_pixels_correct'] = pixel
+        require(driver.script("return !document.querySelector('.browser-color-row') && document.documentElement.hasAttribute('has-wallpaper')"),'Eager color controls or invisible wallpaper')
+        require('rejected' in request('chromeColors',colors={'sidebar':['#123456']}),'Array was accepted as HEX')
+        require('rejected' in request('chromeColors',colors={'sidebar':'#121212','unknown':'#111111'}),'Unknown color key was accepted')
+        patch = request('chromeColors',colors={'sidebar':'#113355'})
+        require(patch.get('colorsOnly') and 'appearance' not in patch and len(json.dumps(patch)) < 512,'Color response includes full state')
+        driver.click('#customize')
+        require(driver.script("return document.querySelectorAll('.browser-color-row').length===5 && document.querySelector('#chrome-picker-sidebar').value==='#113355';"),'Missing initial picker color')
+        driver.script("const picker=document.querySelector('#chrome-picker-sidebar');picker.value='#1a2b3c';picker.dispatchEvent(new Event('input',{bubbles:true}));")
+        wait_for('sidebar HEX',lambda:driver.script("return document.querySelector('#chrome-color-sidebar').value==='#1a2b3c';"))
+        driver.click('#close-customize')
+        report['checks']['lazy_pickers_bounded_response_and_strict_validation'] = True
         first = driver.command('GET','/window')
         second = driver.command('POST','/window/new',{'type':'tab'})['handle']
         driver.command('POST','/window',{'handle':second}); driver.navigate(home)
         wait_for('second New Tab',lambda:driver.script("return document.documentElement.dataset.homeReady==='true';"))
+        image = driver.script("const done=arguments[arguments.length-1],img=new Image();img.onload=()=>done([img.naturalWidth,img.naturalHeight,img.src.startsWith('blob:')]);img.onerror=()=>done(false);img.src=document.documentElement.style.getPropertyValue('--wallpaper').split(String.fromCharCode(34))[1];",asynchronous=True)
+        require(image==[128,64,True],f'New Tab failed to display shared wallpaper: {image}')
+        report['checks']['shared_photo_loaded']=True
         require(request('read')['appearance']['wallpaper']==wallpaper,'Second tab lost wallpaper')
+        require(request('read')['chromeColors']['sidebar']=='#1a2b3c','Picker color did not persist')
+        request('chromeColors',colors={'sidebar':'#345678'})
         request('appearance',appearance={'search':False})
         driver.command('POST','/window',{'handle':first})
         wait_for('cross-tab appearance update',lambda:driver.script("return document.documentElement.dataset.search==='off';"))
+        wait_for('restored wallpaper and sidebar',lambda:driver.script("return document.documentElement.hasAttribute('has-wallpaper') && document.querySelector('#chrome-picker-sidebar').value==='#345678';"))
+        driver.click('#customize')
+        require(driver.script("return document.querySelectorAll('.browser-color-row').length===5;"),'Reopening duplicated picker controls')
+        driver.click('#close-customize')
         require(request('read')['appearance']['wallpaper']==wallpaper,'Layout update removed wallpaper')
         report['checks']['tab_sync_preserves_wallpaper'] = True
         foreign = run / 'foreign.html'; foreign.write_text('<!doctype html><title>Untrusted fixture</title>',encoding='utf-8')
@@ -123,6 +153,7 @@ def main():
         before = (profile/'minefox-home.json').read_bytes()
         (profile/'user.js').write_text(prefs+'user_pref("browser.privatebrowsing.autostart",true);\n',encoding='utf-8')
         start(moved_browser)
+        require('rejected' in request('chromeColors',colors={'sidebar':'#222222'}),'Private tab changed persistent colors')
         result = request('appearance',appearance={'background':'#fedcba'})
         require(result['appearance']['background']=='#fedcba','Private tab appearance did not apply')
         stop()

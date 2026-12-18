@@ -76,6 +76,7 @@ def main():
     parser.add_argument('--output',type=Path,required=True)
     parser.add_argument('--samples',type=int,default=5)
     parser.add_argument('--idle-seconds',type=float,default=1)
+    parser.add_argument('--track-startup-memory',action='store_true',help='Measure private memory at 2 and 8 seconds before the final idle sample')
     parser.add_argument('--history-viewers',type=int,default=None,help='Override BFCache limit for a controlled comparison')
     parser.add_argument('--preference',action='append',default=[],metavar='NAME=JSON',help='Repeatable preference override for an isolated comparison profile')
     parser.add_argument('--profile-seed',type=Path,help='Copy an explicitly prepared synthetic settings fixture into the new isolated profile')
@@ -127,7 +128,14 @@ def main():
         for sample in range(args.samples+1):
             started=time.perf_counter();caps=driver.start(browser,profile);driver.navigate(fixture)
             elapsed=time.perf_counter()-started
-            time.sleep(args.idle_seconds)
+            timeline = {}
+            idle_start = time.perf_counter()
+            if args.track_startup_memory and sample:
+                for delay in (2,8):
+                    if delay < args.idle_seconds:
+                        time.sleep(max(0, idle_start + delay - time.perf_counter()))
+                        timeline[str(delay)] = memory_tree(caps['moz:processID'])
+            time.sleep(max(0, idle_start + args.idle_seconds - time.perf_counter()))
             memory=memory_tree(caps['moz:processID'])
             if sample==args.samples:
                 report['extensions']={identifier:driver.addon_state(identifier) for identifier in ('uBlock0@raymondhill.net','addon@darkreader.org')}
@@ -135,7 +143,18 @@ def main():
                 with driver.chrome():
                     report['initial_tabs']=driver.script('return Array.from(gBrowser.tabs,t=>t.linkedBrowser.currentURI.spec);')
                     report['process_types']=driver.script('return ChromeUtils.requestProcInfo().then(p=>p.children.map(c=>({type:c.type,pid:c.pid,memory:c.memory})));')
-            if sample:report['samples'].append({'ready_seconds':round(elapsed,4),'idle':memory})
+            if sample:
+                # The driver also waits on transport, session setup and navigation.
+                # Keep the engine's own timestamps separate from that wall time.
+                with driver.chrome():
+                    milestones = driver.script('''
+                        const info = Services.startup.getStartupInfo(), result = {};
+                        for (const name of ['main', 'firstPaint', 'sessionRestored']) {
+                            if (info.process && info[name]) result[name] = info[name] - info.process;
+                        }
+                        return result;
+                    ''')
+                report['samples'].append({'ready_seconds':round(elapsed,4),'idle':memory,'startup_ms':milestones,'startup_memory':timeline})
             if sample==args.samples:
                 for index in range(12):
                     driver.command('POST','/window/new',{'type':'tab'})

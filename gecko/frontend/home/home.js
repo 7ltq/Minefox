@@ -77,7 +77,7 @@
   const layoutKey='minefox.home.layout.v1';
   const layoutOnly=value=>{
     const layout={};
-    if(['midnight','ash','ocean','dusk'].includes(value?.background)||/^#[0-9a-f]{6}$/i.test(value?.background))layout.background=value.background;
+    if(typeof value?.background === 'string' && (['midnight','ash','ocean','dusk'].includes(value.background)||/^#[0-9a-f]{6}$/i.test(value.background)))layout.background=value.background;
     if(['center','top'].includes(value?.position))layout.position=value.position;
     for(const key of ['logo','search','shortcuts'])if(typeof value?.[key]==='boolean')layout[key]=value[key];
     return layout;
@@ -105,11 +105,14 @@
     },
   };
   window.addEventListener('MinefoxHomeResponse', event => {
-    if (typeof event.detail !== 'string' || event.detail.length > 3500000) return;
-    let result; try { result = JSON.parse(event.detail); } catch { return; }
+    const result = event.detail;
+    if (!result || typeof result !== 'object') return;
     if(result.acknowledged && pending.has(result.id)){pending.get(result.id).acknowledged=true;return;}
     if(result.ready && !store.available){for(const request of pending.values()){if(request.action==='read'&&!request.acknowledged)document.dispatchEvent(new CustomEvent('MinefoxHomeRequest',{detail:request.message,bubbles:true}));}}
-    if (result.state) {
+    if (result.state?.colorsOnly) {
+      store.state.chromeColors = result.state.chromeColors;
+      for (const listener of listeners) listener(result.state);
+    } else if (result.state) {
       store.available = true; store.state = result.state;
       if(!result.state.storageError)try{const layout=JSON.stringify(layoutOnly(result.state.appearance));if(localStorage.getItem(layoutKey)!==layout)localStorage.setItem(layoutKey,layout);}catch{}
       for (const listener of listeners) listener(result.state);
@@ -123,13 +126,30 @@
   store.connect = () => connecting ||= (async()=>{
     for(let attempt=0;attempt<3;attempt++){
       try{
-        let state=await store.request('read');
-        if(state.needsLegacyMigration){const legacy=readLegacy();if(legacy.appearance||legacy.favorites?.length)state=await store.request('read',{legacy});}
+        let state=await store.request('read', {display: true});
+        if(state.needsLegacyMigration){const legacy=readLegacy();if(legacy.appearance||legacy.favorites?.length)state=await store.request('read',{legacy, display: true});}
         return state;
       }
       catch{await new Promise(resolve=>window.setTimeout(resolve,300));}
     }
-    const legacy=readLegacy();store.state={appearance:legacy.appearance||{},favorites:legacy.favorites||[]};
+    // Even when the actor is unavailable, treat old file storage as untrusted.
+    const legacy = readLegacy();
+    const appearance = layoutOnly(legacy.appearance);
+    const image = legacy.appearance?.wallpaper;
+    if (typeof image === 'string' && image.length < 2800000 && /^data:image\/jpeg;base64,[a-z0-9+/=]+$/i.test(image)) appearance.wallpaper = image;
+    const favorites = [];
+    if (Array.isArray(legacy.favorites)) for (const item of legacy.favorites.slice(0, 8)) {
+      if (typeof item?.label !== 'string' || !item.label.trim() || item.label.length > 36 ||
+          typeof item.url !== 'string' || item.url.length > 8192) continue;
+      try {
+        const url = new URL(item.url);
+        if (['https:', 'http:'].includes(url.protocol) && !url.username && !url.password) {
+          favorites.push({ label: item.label.trim(), url: url.href });
+        }
+      } catch {}
+    }
+    store.state = { appearance, favorites };
+    for (const listener of listeners) listener(store.state);
     return store.state;
   })().finally(()=>{connecting=null;document.documentElement.dataset.homeReady='true';document.documentElement.dataset.homeStorage=store.available?'profile':'local';});
   store.ready=store.connect();
@@ -144,10 +164,9 @@
   const list = document.getElementById('favorite-list'), error = document.getElementById('favorite-error');
   const safeURL = value => { const url = new URL(value); if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password) throw Error(); return url.href; };
   let favorites = [];
-  if(!store) try { const raw = JSON.parse(localStorage.getItem(KEY) || '[]'); if (Array.isArray(raw)) favorites = raw.filter(item => { try { return typeof item.label === 'string' && item.label.trim() && item.label.length <= 36 && item.url.length <= 8192 && safeURL(item.url); } catch { return false; } }).slice(0,8); } catch {}
   const save = async () => {
     try {
-      if (store.available) await store.request('favorites', { favorites });
+      if (store.available) await store.request('favorites', { favorites, display: true });
       else localStorage.setItem(KEY, JSON.stringify(favorites));
       return true;
     } catch { error.textContent = 'Shortcuts could not be saved.'; error.hidden = false; return false; }
@@ -176,9 +195,11 @@
       favorites.push({label,url});if (!await save()) return;render();form.reset();dialog.close();
     } catch { error.textContent='Enter a name and a valid web address.';error.hidden=false; }
   });
-  store.subscribe(state => { favorites = state.favorites || []; render(); });
-  store.ready.then(state => { favorites = state.favorites || []; render(); });
-  render();
+  store.subscribe(state => {
+    if (!state.favorites) return;
+    favorites = state.favorites;
+    render();
+  });
 })();
 
 // New-tab appearance is stored in the browser profile, independent of install path.
@@ -190,13 +211,19 @@
   const panel = document.getElementById('customize-panel');
   const status = document.getElementById('customize-status');
   let settings = { ...defaults, ...store.state.appearance };
-  if(!store) try {
-    const saved = JSON.parse(localStorage.getItem(KEY) || '{}');
-    if (colors.has(saved.background) || /^#[0-9a-f]{6}$/i.test(saved.background)) settings.background = saved.background;
-    if (['center','top'].includes(saved.position)) settings.position = saved.position;
-    for (const key of ['logo','search','shortcuts']) if (typeof saved[key] === 'boolean') settings[key] = saved[key];
-    if (typeof saved.wallpaper === 'string' && saved.wallpaper.length < 2800000 && /^data:image\/jpeg;base64,[a-z0-9+/=]+$/i.test(saved.wallpaper)) settings.wallpaper = saved.wallpaper;
-  } catch {}
+  let displayedWallpaper = '', objectURL;
+  const syncWallpaper = () => {
+    const next = document.hidden ? '' : settings.wallpaper;
+    if (displayedWallpaper === next) return;
+    if (objectURL) URL.revokeObjectURL(objectURL);
+    objectURL = next instanceof Blob ? URL.createObjectURL(next) : null;
+    displayedWallpaper = next;
+    const root = document.documentElement;
+    if (next) root.style.setProperty('--wallpaper', `url("${objectURL || next}")`);
+    else root.style.removeProperty('--wallpaper');
+    root.toggleAttribute('has-wallpaper', !!next);
+  };
+  document.addEventListener('visibilitychange', syncWallpaper);
   const apply = () => {
     const root = document.documentElement;
     root.dataset.background = settings.background;
@@ -204,8 +231,7 @@
     else root.style.removeProperty('--background');
     root.dataset.position = settings.position;
     for (const key of ['logo','search','shortcuts']) root.dataset[key] = settings[key] ? 'on' : 'off';
-    root.style.setProperty('--wallpaper', settings.wallpaper ? `url("${settings.wallpaper}")` : 'none');
-    root.toggleAttribute('has-wallpaper', !!settings.wallpaper);
+    syncWallpaper();
     document.getElementById('remove-wallpaper').disabled = !settings.wallpaper;
   };
   let pendingSave = Promise.resolve();
@@ -213,7 +239,7 @@
     apply();
     if (store.available) {
       const appearance = { ...changes }; if (appearance.wallpaper) delete appearance.wallpaper;
-      pendingSave = store.request('appearance', { appearance }).then(() => { status.textContent = ''; }).catch(() => { status.textContent = 'Changes could not be saved. Try again.'; });
+      pendingSave = store.request('appearance', { appearance, display: true }).then(() => { status.textContent = ''; }).catch(() => { status.textContent = 'Changes could not be saved. Try again.'; });
     } else {
       try { localStorage.setItem(KEY, JSON.stringify(settings)); status.textContent = 'These changes are saved for this browser location only.'; }
       catch { status.textContent = 'Changes apply in this tab, but could not be saved.'; }
@@ -265,7 +291,7 @@
       const image = await new Promise((resolve,reject) => {
         const reader = new FileReader(); reader.onload = () => resolve(reader.result); reader.onerror = reject; reader.readAsDataURL(file);
       });
-      await store.request('wallpaper', { image }); status.textContent = '';
+      await store.request('wallpaper', { image, display: true }); status.textContent = '';
     } catch (error) { status.textContent = error.message || 'This image could not be opened.'; }
     finally { upload.value = ''; }
   });
@@ -277,16 +303,16 @@
     } else { settings = { ...defaults }; save(); syncControls(); }
   });
   const update = state => {
+    if (!state.appearance) return;
     settings = { ...defaults, ...state.appearance };
     apply(); syncControls();
     status.textContent = state.storageError || '';
   };
   store.subscribe(update);
-  store.ready.then(update);
   apply();
 })();
 
-(() => {
+document.getElementById('customize').addEventListener('click', () => {
  const panel=document.getElementById('customize-panel'),store=window.MinefoxHomeStore;
  const section=document.createElement('section'),title=document.createElement('h3');title.textContent='Browser colors';section.append(title);
  const palette=['#000000','#18191d','#30343b','#f5f5f7','#ffffff','#93b4e7','#0071e3','#ad8bea','#e68aaf','#e69d62','#67b39a'];
@@ -296,12 +322,17 @@
   const hex=document.createElement('input');hex.type='text';hex.maxLength=7;hex.id='chrome-color-'+key;hex.setAttribute('aria-label',label+' HEX');hex.spellcheck=false;name.htmlFor=hex.id;
   const choices=document.createElement('div');choices.className='browser-color-swatches';
   const save=async color=>{try{await store.request('chromeColors',{colors:{[key]:color}});hex.setCustomValidity('');}catch{hex.setCustomValidity('Use a regular window and a six-digit HEX color.');hex.reportValidity();}};
-  for(const color of palette){const button=document.createElement('button');button.type='button';button.style.background=color;button.title=color;button.setAttribute('aria-label',label+' '+color);button.addEventListener('click',()=>save(color));choices.append(button);}
+  for(const color of palette){const button=document.createElement('button');button.type='button';button.style.background=color;button.title=color;button.setAttribute('aria-label',label+' '+color);choices.append(button);}
+  choices.addEventListener('click',event=>{if(event.target.matches('button'))save(event.target.title);});
   hex.addEventListener('change',()=>{if(/^#[0-9a-f]{6}$/i.test(hex.value))save(hex.value);else{hex.setCustomValidity('Enter a six-digit HEX color.');hex.reportValidity();}});
   const picker=document.createElement('input');picker.type='color';picker.id='chrome-picker-'+key;picker.setAttribute('aria-label',label+' color picker');picker.title='Choose any color';picker.addEventListener('input',()=>save(picker.value));
-  store.subscribe(state=>{if(state.chromeColors?.[key]){hex.value=state.chromeColors[key];picker.value=state.chromeColors[key];}});
+  const sync = state => {
+    if (state.chromeColors?.[key]) hex.value = picker.value = state.chromeColors[key];
+  };
+  sync(store.state);
+  store.subscribe(sync);
   row.append(picker);
   row.append(name,hex,choices);section.append(row);
  }
  panel.insertBefore(section,panel.querySelector('section'));
-})();
+}, { once: true });

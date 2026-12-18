@@ -48,14 +48,15 @@
         const data = await verifyEnvelope(JSON.parse(text));
         const runtime = Services.dirsvc.get('GreD', Ci.nsIFile);
         const current = (await IOUtils.readJSON(PathUtils.join(runtime.path,'minefox','runtime.json'))).version;
-        Services.prefs.setStringPref('minefox.updates.lastCheck',String(Date.now()));
-        if (Services.vc.compare(data.version,current) <= 0) { setStatus(`Minefox ${current} is up to date`); return {current,latest:data.version,newer:false}; }
+        const success = () => Services.prefs.setStringPref('minefox.updates.lastCheck',String(Date.now()));
+        if (Services.vc.compare(data.version,current) <= 0) { success(); setStatus(`Minefox ${current} is up to date`); return {current,latest:data.version,newer:false}; }
         updater.available = data;
         const toolbar = document.getElementById("minefox-button");
         toolbar?.setAttribute("update-available", "true");
         toolbar?.setAttribute("tooltiptext", `Minefox ${data.version} is available`);
         setStatus(`Minefox ${data.version} is available`);
         await updater.download(data,runtime.parent,interactive);
+        success();
         return {current,latest:data.version,newer:true};
       } catch (error) { clearAvailable(); setStatus('Update could not be verified. Try again later.'); return {error:true}; }
       finally { updater.busy = false; }
@@ -78,21 +79,20 @@
     };
     updater.verifyDownload = async (path,data) => {
         if ((await IOUtils.stat(path)).size !== data.size) throw Error('Update size mismatch');
-        const file = Cc['@mozilla.org/file/local;1'].createInstance(Ci.nsIFile); file.initWithPath(path);
-        const stream = Cc['@mozilla.org/network/file-input-stream;1'].createInstance(Ci.nsIFileInputStream);
-        stream.init(file,1,0,0);
-        const hash = Cc['@mozilla.org/security/hash;1'].createInstance(Ci.nsICryptoHash);
-        hash.init(hash.SHA256);
-        let actual;
-        try { hash.updateFromStream(stream,0xffffffff); actual = Array.from(hash.finish(false),c=>c.charCodeAt(0).toString(16).padStart(2,'0')).join(''); }
-        finally { stream.close(); }
-        if (actual !== data.sha256 || Date.parse(data.expires) <= Date.now()) throw Error('Update integrity rejected');
+        // Hash large installers off the browser UI thread, including at restart.
+        const actual = await IOUtils.computeHexDigest(path, 'sha256');
+        if (actual !== data.sha256 || !(Date.parse(data.expires) > Date.now())) throw Error('Update integrity rejected');
         return true;
     };
     updater.download = async (data, app, interactive = true) => {
-      if(updater.readyUpdate?.version===data.version)return;
       // Recheck authenticated metadata before any download or executable launch.
       if (data !== updater.available) throw Error('No verified update selected');
+      const ready = updater.readyUpdate;
+      if (ready?.version === data.version && ready.sha256 === data.sha256 &&
+          ready.size === data.size && Date.parse(ready.expires) > Date.now()) {
+        setStatus(`Minefox ${data.version} is ready to install`);
+        return;
+      }
       if (!await IOUtils.exists(PathUtils.join(app.path,'unins000.exe'))) {
         if (interactive) Services.prompt.alert(window,'Portable Minefox','Use the portable ZIP from the Minefox release page to update this copy.'); return;
       }
@@ -126,29 +126,40 @@
         await updater.verifyDownload(target,data);
         const file = Cc['@mozilla.org/file/local;1'].createInstance(Ci.nsIFile); file.initWithPath(target);
         setStatus(`Minefox ${data.version} is ready to install`);
+        let starting = false;
         const install = async () => {
-          await updater.verifyDownload(target,data);
-          const cancelled=Cc['@mozilla.org/supports-PRBool;1'].createInstance(Ci.nsISupportsPRBool);
-          Services.obs.notifyObservers(cancelled,'quit-application-requested','restart');
-          if(cancelled.data)return;
-          const process = Cc['@mozilla.org/process/util;1'].createInstance(Ci.nsIProcess); process.init(file);
-          const args=[`/DIR=${app.path}`,'/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/CLOSEAPPLICATIONS','/MINEFOXUPDATE=1',`/MINEFOXPROFILE=${PathUtils.profileDir}`];
-          Services.prefs.setBoolPref('browser.sessionstore.resume_session_once',true);
-          process.runwAsync(args,args.length,null,false);
-          Services.startup.quit(Ci.nsIAppStartup.eAttemptQuit);
+          if (starting || updater.readyUpdate !== data) return;
+          starting = true;
+          try {
+            await updater.verifyDownload(target,data);
+            if (window.closed || updater.readyUpdate !== data) { starting = false; return; }
+            const cancelled=Cc['@mozilla.org/supports-PRBool;1'].createInstance(Ci.nsISupportsPRBool);
+            Services.obs.notifyObservers(cancelled,'quit-application-requested','restart');
+            if (cancelled.data) { starting = false; return; }
+            const process = Cc['@mozilla.org/process/util;1'].createInstance(Ci.nsIProcess); process.init(file);
+            const args=[`/DIR=${app.path}`,'/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/CLOSEAPPLICATIONS','/MINEFOXUPDATE=1',`/MINEFOXPROFILE=${PathUtils.profileDir}`];
+            Services.prefs.setBoolPref('browser.sessionstore.resume_session_once',true);
+            process.runwAsync(args,args.length,null,false);
+            Services.startup.quit(Ci.nsIAppStartup.eAttemptQuit);
+          } catch (error) {
+            starting = false;
+            throw error;
+          }
         };
         updater.readyUpdate=data;
         document.getElementById('minefox-update-banner')?.remove();
         let banner=null;
         if(!banner){
           banner=document.createXULElement('hbox');banner.id='minefox-update-banner';banner.setAttribute('align','center');
-          banner.style.cssText='padding:8px 12px;background:#223044;color:#edf0f7;gap:12px;';
+          banner.style.cssText='padding:8px 12px;background:var(--arrowpanel-background,Canvas);color:var(--arrowpanel-color,CanvasText);gap:12px;';
           const label=document.createXULElement('label');label.setAttribute('value',`Minefox ${data.version} is ready. Restart to finish updating.`);label.setAttribute('flex','1');
           const button=document.createXULElement('button');button.setAttribute('label','Restart to update');button.addEventListener('command',()=>install().catch(console.error));
           banner.append(label,button);document.getElementById('navigator-toolbox').after(banner);
         }
         if(!Services.focus || Services.focus.activeWindow===window)updater.showReadyDialog(data,install);
-        else window.addEventListener('focus',()=>updater.showReadyDialog(data,install),{once:true});
+        else window.addEventListener('focus',()=>{if(updater.readyUpdate===data)updater.showReadyDialog(data,install);},{once:true});
+        // Once the owner window closes, the old installer can age out.
+        window.addEventListener('unload', () => IOUtils.remove(marker,{ignoreAbsent:true}).catch(()=>{}), {once:true});
         launched = true;
       } catch (error) {
         if (download) await download.finalize(true).catch(()=>{});

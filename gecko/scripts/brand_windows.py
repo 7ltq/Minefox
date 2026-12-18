@@ -48,7 +48,7 @@ def version_resource(version):
     a,b,c=(int(n) for n in version.split('.'))
     fixed=struct.pack('<13I',0xFEEF04BD,0x10000,162<<16,0,(a<<16)|b,c<<16,0x3f,0,0x40004,1,0,0,0)
     fields={'CompanyName':'Minefox contributors','FileDescription':'Minefox',
-            'FileVersion':'162.0','InternalName':'MinefoxRuntime','OriginalFilename':'MinefoxRuntime.exe',
+            'FileVersion':'162.0.1','InternalName':'MinefoxRuntime','OriginalFilename':'MinefoxRuntime.exe',
             'ProductName':'Minefox','ProductVersion':version,
             'LegalCopyright':'Mozilla contributors; Minefox resource modifications'}
     strings=[block(key,(value+'\0').encode('utf-16le'),text=True) for key,value in fields.items()]
@@ -119,7 +119,7 @@ def resource_bytes(path, kind, name, language):
     finally:kernel.FreeLibrary(handle)
 
 
-def brand(original, destination, icon, version='0.23.2'):
+def brand(original, destination, icon, version='0.24.0'):
     original=original.resolve(strict=True);destination=destination.resolve()
     if original==destination: raise ValueError('Never modify the original runtime executable')
     source=original.read_bytes();before=pe_layout(source)

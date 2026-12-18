@@ -1,3 +1,16 @@
+# Minefox 0.24.0 Windows preview
+
+On 18 December 2026 the local x64 build used Gecko 162.0.1. The downloaded Mozilla installer matched the SHA-256 in the release checksums and had a valid Mozilla Corporation signature. The build re-extracts the pinned installer, checks the upstream revision and applies the Minefox overlay. The resulting Minefox preview has no Authenticode signature.
+
+- All 20 integration checks passed with a synthetic profile. They cover sandbox and extension settings, the homepage, default search, tab suspension and restoration, profile import, cookie deletion, dark mode and updates. A signed 0.23.2 fixture and its installer passed the real Gecko verification path. Changing the expected digest failed verification.
+- Ten homepage checks passed in each file-process configuration. They include a blocked inline script, rejection of foreign file actors and malformed color patches, private-window write isolation, decoding the shared wallpaper and saving changes across a restart and relocation.
+- Seven browser appearance checks passed, including focus and dismissal of the update dialog. Its buttons and colors follow the bundled Firefox design tokens.
+- 13 Rust tests, 9 Python build tests and 22 JavaScript tests passed. Clippy passed with warnings denied.
+
+A fresh-profile test identified a race when closing Dark Reader's install help tab. Minefox now leaves that tab open. The favorites test waits for the asynchronous save to render before checking persistence.
+
+These tests use isolated profiles and synthetic data. They do not certify the product against malicious sites or cover every driver, interactive installer flow or live streaming service. The personal profile and installed browser were left untouched.
+
 # Minefox 0.23.1
 
 Browser colors are available directly in the New Tab pencil panel, with preset swatches and custom HEX entry. Requests use the existing exact-document actor trust boundary; private windows cannot change global browser colors. Seven homepage regression cases pass.

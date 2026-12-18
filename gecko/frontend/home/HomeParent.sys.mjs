@@ -21,9 +21,10 @@ export function registerHomeActors(homeURI, parentURI, childURI) {
   registered = true;
 }
 
-function appearance(input = {}, base = DEFAULTS) {
+function appearance(input, base = DEFAULTS) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return { ...base };
   const value = { ...base };
-  if (PRESETS.has(input.background) || /^#[0-9a-f]{6}$/i.test(input.background)) value.background = input.background;
+  if (typeof input.background === 'string' && (PRESETS.has(input.background) || /^#[0-9a-f]{6}$/i.test(input.background))) value.background = input.background;
   if (['center','top'].includes(input.position)) value.position = input.position;
   for (const key of ['logo','search','shortcuts']) if (typeof input[key] === 'boolean') value[key] = input[key];
   if (input.wallpaper === '' || (typeof input.wallpaper === 'string' && input.wallpaper.length < 2800000 && /^data:image\/jpeg;base64,[a-z0-9+/=]+$/i.test(input.wallpaper))) value.wallpaper = input.wallpaper;
@@ -55,13 +56,48 @@ async function load() {
   })();
   return statePromise;
 }
-const view = value => ({ chromeColors:Object.fromEntries(Object.entries({toolbar:'#000000',sidebar:'#000000',address:'#080808',tab:'#25272d',accent:'#93b4e7'}).map(([key,fallback])=>[key,Services.prefs.getStringPref('minefox.colors.'+key,fallback)])), appearance: { ...value.appearance }, favorites: value.favorites.map(item => ({ ...item })), storageError: loadProblem ? 'Saved New Tab data could not be read. Restore defaults to recover; a backup will be kept.' : '' });
-async function persist(value) {
+const readColors = () => Object.fromEntries(Object.entries({toolbar:'#000000',sidebar:'#000000',address:'#080808',tab:'#25272d',accent:'#93b4e7'}).map(([key,fallback])=>[key,Services.prefs.getStringPref('minefox.colors.'+key,fallback)]));
+const view = value => ({ chromeColors:readColors(), appearance: { ...value.appearance }, favorites: value.favorites.map(item => ({ ...item })), storageError: loadProblem ? 'Saved New Tab data could not be read. Restore defaults to recover; a backup will be kept.' : '' });
+// Keep one immutable JPEG in the parent for display. Blob IPC lets new
+// tabs share the bytes without serializing a multi-megabyte data URL.
+// Explicit reads and profile files keep their original, portable JSON format.
+let cachedPhoto;
+function displayState(value, isPrivate = false) {
+  const state = view(value);
+  const source = state.appearance.wallpaper;
+  if (!source || typeof Blob === 'undefined') {
+    if (!isPrivate) cachedPhoto = null;
+    return state;
+  }
+  if (source === cachedPhoto?.source) {
+    state.appearance.wallpaper = cachedPhoto.blob;
+  } else {
+    let bytes;
+    try {
+      bytes = Uint8Array.fromBase64(source.slice(source.indexOf(',') + 1));
+    } catch {
+      // Invalid legacy data must not prevent the user opening customization.
+      state.appearance.wallpaper = '';
+      return state;
+    }
+    const blob = new Blob([bytes], {type: 'image/jpeg'});
+    if (!isPrivate) cachedPhoto = {source, blob};
+    state.appearance.wallpaper = blob;
+  }
+  return state;
+}
+function broadcast(sender, state) {
+  for (const client of clients) {
+    if (client === sender) continue; // The writer receives the query response.
+    try {
+      if (!client.isPrivate && client.trusted()) client.sendAsyncMessage('MinefoxHomeChanged', state);
+    } catch {} // Window closed during notification.
+  }
+}
+async function persist(value, sender) {
   await IOUtils.writeJSON(file(), value, { tmpPath: file()+'.tmp', permissions: 0o600 });
   statePromise = Promise.resolve(value);
-  for (const client of clients) {
-    try { if (!client.isPrivate && client.trusted()) client.sendAsyncMessage('MinefoxHomeChanged', view(value)); } catch {}
-  }
+  broadcast(sender, displayState(value));
 }
 function serialize(operation) {
   const pending = changes.then(operation);
@@ -72,7 +108,7 @@ function encodeWallpaper(data) {
   if (typeof data !== 'string' || data.length > 11200000) throw Error('Image exceeds limit');
   const match = /^data:(image\/(?:png|jpeg|webp));base64,([a-z0-9+/=]+)$/i.exec(data);
   if (!match) throw Error('Unsupported image');
-  const bytes = Uint8Array.from(atob(match[2]), char => char.charCodeAt(0));
+  const bytes = Uint8Array.fromBase64(match[2]);
   if (bytes.byteLength > 8*1024*1024) throw Error('Image exceeds limit');
   const tools = Cc['@mozilla.org/image/tools;1'].getService(Ci.imgITools);
   const image = tools.decodeImageFromArrayBuffer(bytes.buffer, match[1]);
@@ -107,24 +143,29 @@ export class MinefoxHomeParent extends JSWindowActorParent {
       // accepted write even if the user immediately closes or leaves that tab.
       if(request.action==='chromeColors'){
         if(isPrivate)throw Error('Change browser colors in a regular window.');
+        if (!request.colors || typeof request.colors !== 'object' || Array.isArray(request.colors)) throw Error('Invalid colors');
         const allowed=['toolbar','sidebar','address','tab','accent'];
         for(const [key,color] of Object.entries(request.colors||{})){
-          if(!allowed.includes(key)||!/^#[0-9a-f]{6}$/i.test(color))throw Error('Invalid browser color');
+          if(!allowed.includes(key)||typeof color !== 'string'||!/^#[0-9a-f]{6}$/i.test(color))throw Error('Invalid browser color');
         }
         for(const [key,color] of Object.entries(request.colors||{}))Services.prefs.setStringPref('minefox.colors.'+key,color.toLowerCase());
+        const patch = { colorsOnly: true, chromeColors: readColors() };
+        broadcast(this, patch);
+        return patch;
       }
       let value = isPrivate ? this.privateState ||= view(await load()) : await load();
       value = { ...value, appearance: { ...value.appearance }, favorites: value.favorites.map(item => ({ ...item })) };
-      if (request.action === 'read' || request.action === 'chromeColors') {
+      if (request.action === 'read') {
         if(!isPrivate && !connectionReported) { await IOUtils.writeJSON(PathUtils.join(PathUtils.profileDir,'minefox-home-status.json'),{connected:true,time:Date.now()},{tmpPath:PathUtils.join(PathUtils.profileDir,'minefox-home-status.json.tmp')}); connectionReported=true; }
         const legacy = request.legacy;
         if (!loadProblem && !isPrivate && !value.legacyImported && legacy && (legacy.appearance || legacy.favorites?.length)) {
           value.appearance = appearance(legacy.appearance);
           try { value.favorites = favorites(legacy.favorites || []); } catch {}
           value.legacyImported = true;
-          await persist(value);
+          await persist(value, this);
         }
-        return {...view(value),needsLegacyMigration:!isPrivate&&!loadProblem&&!value.legacyImported};
+        const data = request.display ? displayState(value, isPrivate) : view(value);
+        return {...data,needsLegacyMigration:!isPrivate&&!loadProblem&&!value.legacyImported};
       }
       if (loadProblem && !isPrivate) {
         if (request.action !== 'resetAppearance') throw Error('Saved New Tab data needs explicit recovery');
@@ -145,10 +186,10 @@ export class MinefoxHomeParent extends JSWindowActorParent {
       if (isPrivate) this.privateState = value;
       else {
         const previousProblem = loadProblem;
-        try { loadProblem = null; await persist(value); }
+        try { loadProblem = null; await persist(value, this); }
         catch (error) { loadProblem = previousProblem; throw error; }
       }
-      return view(value);
+      return request.display ? displayState(value, isPrivate) : view(value);
     });
   }
 }

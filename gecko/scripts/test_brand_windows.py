@@ -8,7 +8,7 @@ import unittest
 import brand_windows as brand
 
 ROOT=Path(__file__).resolve().parents[2]
-SOURCE=ROOT/'.tools/gecko/firefox-162.0-en-US/core/firefox.exe'
+SOURCE=ROOT/'.tools/gecko/firefox-162.0.1-en-US/core/firefox.exe'
 
 
 @unittest.skipUnless(os.name=='nt' and SOURCE.is_file(),'Windows and the pinned runtime are required')

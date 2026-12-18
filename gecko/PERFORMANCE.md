@@ -1,3 +1,32 @@
+# Minefox 0.24.0 Windows preview
+
+Measurements from 18 December 2026 on one Windows x64 machine with isolated, headless GeckoDriver profiles. The comparison is with 0.23.2. No browser from another vendor was benchmarked.
+
+## New Tab with a local photo
+
+The New Tab actor now shares a cached JPEG Blob with regular tabs, instead of serializing the data URL into every page. Hidden tabs release their wallpaper URL. Only the first click on the pencil builds the 55 swatches and the five picker rows. A toolbar color change sends just a small palette patch. The profile format stays unchanged.
+
+Each run of `gecko/tests/benchmark_home.py` opens ten additional tabs using the same 1600 by 900 synthetic photo, skips the first two timings and measures private committed memory for the process tree. The final column is a repeat on the build with corrected Dark Reader initialization.
+
+| Metric | 0.23.2 runs | 0.24.0 development runs | 0.24.0 repeat |
+| --- | ---: | ---: | ---: |
+| Median tab ready in ms | 42.14 / 52.53 | 40.19 / 45.02 | 42.84 |
+| Private commit after opening tabs in MiB | 1264.86 / 1256.39 | 1176.32 / 1178.19 | 1177.65 |
+| Private commit after explicit reclamation in MiB | 751.23 / 741.16 | 701.80 / 691.18 | 691.55 |
+| Summed working sets immediately after opening in MiB | 1312.75 / 1297.99 | 1374.03 / 1391.65 | 1387.48 |
+| Summed working sets after reclamation in MiB | 806.98 / 796.89 | 775.27 / 756.51 | 760.00 |
+| Processes | 7 / 7 | 7 / 7 | 7 |
+
+Private commitment fell by about 6 to 7 percent in this workload. Summed working sets rose initially and count shared pages multiple times. These results cannot establish a physical RAM saving of the same size. Tab timing varies across runs. Local evidence is in qa-artifacts/speed-base1, speed-base2, speed-blob1, speed-blob2 and stable024-home-perf.
+
+## Startup and tab suspension
+
+With acceleration disabled and both bundled extensions enabled, six measured warm starts per build after warmup took a median 2.523 s on 0.23.2 and 2.532 s on 0.24.0 through WebDriver and a local page. Gecko reported session restoration after 336.5 ms and 340.5 ms respectively. The probe bypasses the Rust launcher. There is no demonstrated startup speedup. Local evidence is in qa-artifacts/stable023-start and stable024-start.
+
+During development a 20-second idle test with 12 synthetic background tabs retained 941.64 MiB on 0.23.2 and 936.79 MiB on the candidate. Pausing all 12 brought these values to 409.30 and 405.97 MiB. Both used five processes. The measured reduction from suspension already existed in the previous release. The new implementation avoids sorting when there are no eligible tabs and checks the download summary and document identity again before suspension.
+
+An experiment with a five-second startup collection reduced private commitment at eight seconds but left 520 MiB at 20 seconds versus 403 MiB in the baseline run. This variant was discarded. Startup collection still runs once after 15 seconds at idle. Use `--track-startup-memory --idle-seconds 20` with `benchmark_gecko.py` to capture the intermediate samples.
+
 # Minefox 0.22.0: homepage and memory coordination
 
 15 December 2026, Windows x64, isolated headless profiles. Compared with 0.21.1, the homepage requests legacy localStorage data only when migration is needed, avoids replaying acknowledged actor requests, and caches only small layout preferences for initial rendering. Wallpaper bytes remain in profile-backed storage. Connection diagnostics and runtime acknowledgements no longer rewrite files for every new tab/window. A process-wide controller coalesces overlapping memory minimization and debounces tab closing across windows.

@@ -18,36 +18,42 @@
       state.busy = true;
       const result = { paused: 0, protected: 0 };
       try {
-        // A single foreground tab cannot be paused. Avoid initializing the
-        // download list and session machinery every minute in that case.
-        if (gBrowser.tabs.length < 2) return result;
+        // The global tab sorter and download service are unnecessary for
+        // new tabs, protected tabs and windows without inactive web pages.
+        const eligible = tab => !tab.selected && !tab.pinned && !tab.closing &&
+          !tab.soundPlaying && !tab.pictureinpicture && !tab.hasAttribute("busy") &&
+          !tab.hasAttribute("pending") && Date.now() - tab.lastAccessed >= minimumAgeMs &&
+          /^https?:/.test(tab.linkedBrowser?.currentURI?.spec || "");
+        if (gBrowser.tabs.length < 2 || !Array.prototype.some.call(gBrowser.tabs, eligible)) return result;
         const { TabUnloader } = ChromeUtils.importESModule("moz-src:///browser/components/tabbrowser/TabUnloader.sys.mjs");
         const { Downloads } = ChromeUtils.importESModule("resource://gre/modules/Downloads.sys.mjs");
-        const downloads = await (await Downloads.getList(Downloads.ALL)).getAll();
-        if (downloads.some(item => !item.stopped)) return { ...result, reason: "download" };
+        const downloads = await Downloads.getSummary(Downloads.ALL);
+        if (!downloads.allHaveStopped) return { ...result, reason: "download" };
         const candidates = await TabUnloader.getSortedTabs(Math.max(0, minimumAgeMs));
         for (const info of candidates) {
           const tab = info.tab;
           if (info.gBrowser !== gBrowser) continue;
-          const kept = sessions().getCustomTabValue(tab, "minefox.keepAwake") === "true";
-          if (!TabUnloader.isDiscardable(info) || tab.selected || tab.pinned || tab.closing ||
-              tab.hasAttribute("busy") || tab.hasAttribute("pending") || kept ||
-              !/^https?:/.test(tab.linkedBrowser.currentURI?.spec || "")) {
+          if (!downloads.allHaveStopped || window.closed) break;
+          const kept = () => sessions().getCustomTabValue(tab, "minefox.keepAwake") === "true";
+          if (!TabUnloader.isDiscardable(info) || !eligible(tab) || kept()) {
             result.protected++; continue;
           }
-          await gBrowser.prepareDiscardBrowser(tab);
-          const saved = JSON.parse(sessions().getTabState(tab));
-          if (protectedForm(saved.formdata)) { result.protected++; continue; }
-          const { webrtcUI } = ChromeUtils.importESModule("resource:///modules/webrtcUI.sys.mjs");
           const browser = tab.linkedBrowser;
-          if (webrtcUI.browserHasStreams(browser) || browser.browsingContext?.currentWindowGlobal?.hasActivePeerConnections()) {
+          const page = browser.browsingContext?.currentWindowGlobal;
+          if (!page) { result.protected++; continue; }
+          await gBrowser.prepareDiscardBrowser(tab);
+          // Focus, navigation, downloads or media can change during the flush.
+          if (window.closed || !downloads.allHaveStopped) break;
+          if (!eligible(tab) || browser !== tab.linkedBrowser ||
+              browser.browsingContext?.currentWindowGlobal !== page || kept()) {
             result.protected++; continue;
           }
-          // Recheck after the asynchronous state flush. Never force a discard:
-          // Gecko still protects beforeunload handlers and modal dialogs.
-          if (tab.selected || tab.pinned || tab.soundPlaying || tab.pictureinpicture || tab.hasAttribute("busy")) {
+          const { webrtcUI } = ChromeUtils.importESModule("resource:///modules/webrtcUI.sys.mjs");
+          if (webrtcUI.browserHasStreams(browser) || page.hasActivePeerConnections() ||
+              protectedForm(JSON.parse(sessions().getTabState(tab)).formdata)) {
             result.protected++; continue;
           }
+          // Keep Gecko's beforeunload and modal dialog protections.
           if (gBrowser.discardBrowser(tab, { renderDiscarded: true })) result.paused++;
           else result.protected++;
         }
@@ -200,8 +206,16 @@
       clean.disabled = !/^https?:/.test(tab.linkedBrowser.currentURI?.spec || "");
       keep.setAttribute("checked", String(sessions().getCustomTabValue(tab, "minefox.keepAwake") === "true"));
     });
+    let scheduled = false;
     const timer = window.setInterval(() => {
-      if (Services.prefs.getBoolPref(PREF, true)) state.suspendIdleTabs().catch(error => console.error("Minefox memory saver:", error));
+      if (scheduled || state.busy || gBrowser.tabs.length < 2 || !Services.prefs.getBoolPref(PREF, true)) return;
+      scheduled = true;
+      Services.tm.idleDispatchToMainThread(() => {
+        scheduled = false;
+        if (!window.closed && Services.prefs.getBoolPref(PREF, true)) {
+          state.suspendIdleTabs().catch(error => console.error("Minefox memory saver:", error));
+        }
+      }, 10000);
     }, 60 * 1000);
     window.addEventListener("unload", () => window.clearInterval(timer), { once: true });
     state.ready = true;

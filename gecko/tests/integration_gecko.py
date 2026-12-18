@@ -545,7 +545,7 @@ def main():
             visible = driver.script("return {text:document.body.innerText, favorites:document.getElementById('favorites').hidden};")
             require('MIDNIGHT' not in visible['text'] and 'Firefox \u00b7 Gecko' not in visible['text'] and visible['favorites'], 'Default home is not minimal')
             driver.script("document.getElementById('customize').click(); document.getElementById('manage-favorites').click(); const f=document.getElementById('favorite-form'); f.elements.label.value='Local test'; f.elements.address.value=arguments[0]; f.requestSubmit();", fixture_url)
-            require(driver.script("return document.querySelector('#favorites a')?.href;") == fixture_url, 'Favorite was not added')
+            wait_for('favorite saved and rendered', lambda: driver.script("return document.querySelector('#favorites a')?.href;"), lambda value:value==fixture_url)
             driver.navigate(driver.current_url())
             wait_for('favorite persistence', lambda: driver.script("return document.querySelector('#favorites a')?.href;"), lambda value:value==fixture_url)
             driver.command('POST','/window/rect',{'width':390,'height':780})
@@ -594,6 +594,8 @@ def main():
             addon=wait_for('signed website color extension',lambda:driver.addon_state('addon@darkreader.org'),lambda a:isinstance(a,dict) and a.get('isActive'))
             require(addon['signedState']>=addon['signedThreshold'] and not addon['temporarilyInstalled'],'Website colors extension is not signed')
             with driver.chrome():
+                placed = driver.script("return Services.prefs.getIntPref('minefox.websiteColors.setup',0) === 1 && !!CustomizableUI.getPlacementOfWidget('addon_darkreader_org-browser-action');")
+                require(placed, 'Website colors action was not placed on the toolbar')
                 options=driver.script("const {ExtensionParent}=ChromeUtils.importESModule('resource://gre/modules/ExtensionParent.sys.mjs');return ExtensionParent.GlobalManager.getExtension('addon@darkreader.org').baseURI.resolve('ui/options/index.html');")
                 engine=driver.script("return {customIcon:Services.prefs.getBoolPref('browser.shell.customIcon.enabled'),parentBinary:Services.prefs.getBoolPref('dom.ipc.alwaysUseParentBinary'),nativeUpdates:Services.policies.isAllowed('appUpdate'),siteProcesses:Services.prefs.getIntPref('dom.ipc.processCount.webIsolated')};")
             require(engine=={'customIcon':False,'parentBinary':False,'nativeUpdates':False,'siteProcesses':1},f'Browser native guard defaults incorrect: {engine}')
@@ -701,7 +703,7 @@ def main():
             with driver.chrome():driver.script("document.getElementById('minefox-panel').hidePopup();")
             with driver.chrome():
                 updates=driver.script("const done=arguments[arguments.length-1];window.Minefox.checkUpdates().then(done);",asynchronous=True)
-            require(updates.get('current')=='162.0' and updates.get('latest'),f'Security release check failed: {updates}')
+            require(updates.get('current')=='162.0.1' and updates.get('latest'),f'Security release check failed: {updates}')
             values['updates']=updates
             with driver.chrome():
                 driver.script("for(const product of ['monitor','relay','vpn'])Services.prefs.setBoolPref('identity.fxaccounts.toolbar.pxiToolbarEnabled.'+product+'Enabled',true);")

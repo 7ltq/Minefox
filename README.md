@@ -2,11 +2,11 @@
 <h1 align="center">Minefox</h1>
 <p align="center">An independent Gecko browser for Windows.<br>Qwant search. A quiet New Tab. Privacy controls within reach.</p>
 <p align="center"><a href="https://github.com/7ltq/Minefox/actions/workflows/minefox-windows.yml"><img src="https://github.com/7ltq/Minefox/actions/workflows/minefox-windows.yml/badge.svg" alt="Windows build"></a></p>
-<p align="center"><a href="https://github.com/7ltq/Minefox/releases/download/v0.23.2/Minefox-Setup-0.23.2-windows-x64.exe"><strong>Download Windows installer</strong></a> · <a href="https://github.com/7ltq/Minefox/releases/tag/v0.23.2">Release notes & portable ZIP</a> · <a href="https://github.com/7ltq/Minefox/issues">Report a bug</a></p>
+<p align="center"><a href="https://github.com/7ltq/Minefox/releases/download/v0.24.0/Minefox-Setup-0.24.0-windows-x64.exe"><strong>Download Windows installer</strong></a> · <a href="https://github.com/7ltq/Minefox/releases/tag/v0.24.0">Release notes & portable ZIP</a> · <a href="https://github.com/7ltq/Minefox/issues">Report a bug</a></p>
 
 ## Try the preview
 
-1. Download **Minefox-Setup-0.23.2-windows-x64.exe** from the release above.
+1. Download **Minefox-Setup-0.24.0-windows-x64.exe** from the release above.
 2. Install for your Windows user account; administrator rights are not required.
 3. On the first normal launch, choose an import source or **Start fresh**.
 
@@ -24,7 +24,7 @@ The pencil opens background colors, a local wallpaper, layout and switches for t
 
 | | Minefox preview |
 | --- | --- |
-| Engine & extensions | Gecko 162.0 with signed Firefox WebExtension compatibility; uBlock Origin included |
+| Engine & extensions | Gecko 162.0.1 with signed Firefox WebExtension compatibility; uBlock Origin included |
 | Search | Qwant for normal and private windows; search suggestions off by default |
 | Privacy | Strict tracking protection, partitioned cookies, HTTPS-Only and Global Privacy Control |
 | Your controls | Cookie deletion/export, optional cleanup on exit, script blocking, fingerprinting/letterboxing, WebRTC and referrer controls |

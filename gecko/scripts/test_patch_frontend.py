@@ -1,4 +1,4 @@
-"""Focused frontend regression checks, including the actual pinned 162.0 jars."""
+"""Focused frontend regression checks, including the actual pinned 162.0.1 jars."""
 import io
 import json
 from pathlib import Path
@@ -12,7 +12,7 @@ import zipfile
 import patch_frontend as patch
 
 ROOT = Path(__file__).resolve().parents[2]
-RUNTIME = ROOT / ".tools/gecko/firefox-162.0-en-US/core"
+RUNTIME = ROOT / ".tools/gecko/firefox-162.0.1-en-US/core"
 HOME = ROOT / "gecko/frontend/home"
 
 
@@ -84,7 +84,7 @@ const s=context.service, icons=context.icons;s.shellService=native;
         with self.assertRaises(patch.PatchError):
             patch.standard_zip(data + b"unexpected suffix")
 
-    @unittest.skipUnless((RUNTIME / "browser/omni.ja").exists() and (HOME / "index.html").exists(), "Pinned Firefox 162.0 runtime/home assets are not present")
+    @unittest.skipUnless((RUNTIME / "browser/omni.ja").exists() and (HOME / "index.html").exists(), "Pinned Firefox 162.0.1 runtime/home assets are not present")
     def test_actual_162_archives_are_lossless_atomic_and_idempotent(self):
         qa_root = ROOT / ".tools/gecko/qa"
         qa_root.mkdir(parents=True, exist_ok=True)
@@ -99,7 +99,7 @@ const s=context.service, icons=context.icons;s.shellService=native;
                 with zipfile.ZipFile(io.BytesIO(patch.standard_zip((runtime / name).read_bytes())[0])) as archive:
                     original_entries[name] = {info.filename: patch.sha256(archive.read(info)) for info in archive.infolist()}
             first = patch.patch_runtime(runtime, HOME)
-            self.assertEqual(first["runtime_version"], "162.0")
+            self.assertEqual(first["runtime_version"], "162.0.1")
             self.assertEqual(patch.native_hashes(runtime), original_native)
             self.assertEqual(sum(len(item["changed_entries"]) for item in first["archives"]), 42)
             self.assertEqual(

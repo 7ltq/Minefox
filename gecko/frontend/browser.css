@@ -74,12 +74,41 @@
 :root[minefox]{--toolbar-field-focus-border-color:var(--minefox-accent,#93b4e7) !important;--focus-outline-color:var(--minefox-accent,#93b4e7) !important;--toolbar-field-color:var(--minefox-address-text,#edf0f7) !important;--toolbar-field-focus-color:var(--minefox-address-text,#edf0f7) !important;--toolbar-color:var(--minefox-toolbar-text,#edf0f7) !important}
 :root[minefox] #urlbar[focused] #urlbar-background{outline:2px solid var(--minefox-accent,#93b4e7) !important;outline-offset:-1px}
 :root[minefox] #urlbar-input{color:var(--minefox-address-text,#edf0f7) !important}
-:root[minefox-update-open] #navigator-toolbox,:root[minefox-update-open] #browser{filter:blur(6px)}
-#minefox-update-dialog{color-scheme:dark;background:#202127;color:#edf0f7;border:1px solid #51535e;border-radius:14px;padding:30px;width:min(420px,calc(100vw - 48px));font:15px "Segoe UI",sans-serif;box-shadow:0 20px 70px #0008}
-#minefox-update-dialog::backdrop{background:#0007;backdrop-filter:blur(5px)}
-#minefox-update-dialog h2{font-size:23px;margin:0 0 14px}#minefox-update-dialog p{line-height:1.6;margin:0 0 25px;color:#c3c6d0}
-#minefox-update-dialog .actions{display:flex;justify-content:flex-end;gap:12px}#minefox-update-dialog button{font:inherit;padding:9px 15px;border-radius:6px;border:1px solid #646671;background:#343640;color:#edf0f7;cursor:pointer}#minefox-update-dialog .primary{background:#93b4e7;color:#14243b;border-color:#93b4e7}
-#minefox-update-dialog button:focus-visible{outline:2px solid white;outline-offset:3px}
+/* Use the browser's own dialog and button tokens. One backdrop blur is
+   enough even with software rendering. */
+#minefox-update-dialog {
+  font: menu;
+  background: var(--arrowpanel-background, Canvas);
+  color: var(--arrowpanel-color, CanvasText);
+  border: 1px solid var(--arrowpanel-border-color, GrayText);
+  border-radius: var(--border-radius-medium, 8px);
+  padding: 24px;
+  width: min(390px, calc(100vw - 64px));
+  box-shadow: var(--box-shadow-popup, 0 4px 16px #0004);
+}
+#minefox-update-dialog::backdrop { background: #0006; backdrop-filter: blur(5px); }
+#minefox-update-dialog h2 { font-size: 1.25em; margin: 0 0 8px; }
+#minefox-update-dialog p { line-height: 1.5; margin: 0 0 20px; }
+#minefox-update-dialog .actions { display: flex; justify-content: flex-end; gap: 8px; }
+#minefox-update-dialog button {
+  font: inherit;
+  min-height: 32px;
+  padding: 6px 12px;
+  border-radius: var(--button-border-radius, 4px);
+  border: 1px solid var(--button-border-color, transparent);
+  background: var(--button-background-color, ButtonFace);
+  color: var(--button-text-color, ButtonText);
+}
+#minefox-update-dialog button:hover { background: var(--button-background-color-hover, ButtonFace); }
+#minefox-update-dialog button.primary {
+  background: var(--button-background-color-primary, Highlight);
+  color: var(--button-text-color-primary, HighlightText);
+}
+#minefox-update-dialog button.primary:hover { background: var(--button-background-color-primary-hover, Highlight); }
+#minefox-update-dialog button:focus-visible { outline: var(--focus-outline, 2px solid Highlight); outline-offset: 2px; }
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  #minefox-update-dialog::backdrop { backdrop-filter: none; }
+}
 
 :root[minefox] .tabbrowser-tab[selected] .tab-label{color:var(--minefox-tab-text,#edf0f7) !important}
 

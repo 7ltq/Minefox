@@ -78,3 +78,19 @@ test('automatic checks respect disabled/offline state and unload clears both tim
   h.state.offline=false;h.intervals[0].callback();await settled(h);assert.equal(h.state.calls,1);
   h.listeners.unload();assert.deepEqual(h.cleared,[1,101]);
 });
+
+test('a failed installer download retries after an hour',async()=>{
+  const h=harness();
+  h.state.version='0.24.0';
+  h.updater.download=async()=>{throw Error('interrupted');};
+  h.timeouts[0].callback();
+  await settled(h);
+  assert.equal(h.state.calls,1);
+  assert.ok(!h.prefs.has('minefox.updates.lastCheck'));
+  h.updater.download=async()=>{};
+  h.state.now+=HOUR;
+  h.intervals[0].callback();
+  await settled(h);
+  assert.equal(h.state.calls,2);
+  assert.equal(Number(h.prefs.get('minefox.updates.lastCheck')),h.state.now);
+});

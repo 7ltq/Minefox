@@ -1,11 +1,11 @@
 {
   "engine": "Gecko",
-  "version": "162.0",
+  "version": "162.0.1",
   "locale": "en-US",
   "platform": "win64",
-  "source_revision": "5edea51bc9616b29e820e8c724a5b003c1db90c1",
-  "installer_url": "https://archive.mozilla.org/pub/firefox/releases/162.0/win64/en-US/Firefox%20Setup%20162.0.exe",
-  "installer_sha256": "d39a510cb4c0053ff75619cd7ef2a26e6eb7cea7f3b0ba1dcc441d2002431990",
-  "checksums_url": "https://archive.mozilla.org/pub/firefox/releases/162.0/SHA256SUMS",
-  "source_url": "https://archive.mozilla.org/pub/firefox/releases/162.0/source/firefox-162.0.source.tar.xz"
+  "source_revision": "fdd738b6e67272b321ff9d63b5fe032badd32d90",
+  "installer_url": "https://archive.mozilla.org/pub/firefox/releases/162.0.1/win64/en-US/Firefox%20Setup%20162.0.1.exe",
+  "installer_sha256": "bddeb1a597f3019cb8229393c81b87e9e912f1a9b1ddd2989468ba7ed46bb4a9",
+  "checksums_url": "https://archive.mozilla.org/pub/firefox/releases/162.0.1/SHA256SUMS",
+  "source_url": "https://archive.mozilla.org/pub/firefox/releases/162.0.1/source/firefox-162.0.1.source.tar.xz"
 }

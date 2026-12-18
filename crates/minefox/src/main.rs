@@ -116,6 +116,9 @@ fn check_runtime(runtime: &Path) -> Result<serde_json::Value, String> {
     if manifest["engine"] != "Gecko" || manifest["application"] != "Minefox" {
         return Err("Unsupported runtime manifest".into());
     }
+    if manifest["version"] != VERSION {
+        return Err("The launcher and browser versions differ. Reinstall the complete Minefox package.".into());
+    }
     Ok(manifest)
 }
 

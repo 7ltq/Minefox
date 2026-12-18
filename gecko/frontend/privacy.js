@@ -15,13 +15,13 @@
     window.gBrowser.tabContainer.addEventListener('TabClose',()=>memory().scheduleCloseReclaim());
     window.setTimeout(()=>{if(!window.closed)memory().scheduleStartupReclaim();},0);
     state.ublockReady=(async()=>{
-      const {AddonManager}=ChromeUtils.importESModule('resource://gre/modules/AddonManager.sys.mjs');
       const id='uBlock0@raymondhill.net';
       if(Services.prefs.getBoolPref('minefox.ublock.initialized',false))return;
+      const {AddonManager}=ChromeUtils.importESModule('resource://gre/modules/AddonManager.sys.mjs');
       if(!await AddonManager.getAddonByID(id)){
         const file=Services.dirsvc.get('GreD',Ci.nsIFile);file.append('minefox');file.append('addons');file.append('ublock-origin.xpi');
         const install=await AddonManager.getInstallForFile(file);
-        if(install.addon.signedState<AddonManager.SIGNEDSTATE_SIGNED)throw new Error('uBlock signature rejected');
+        if(install.addon?.id !== id || !(install.addon.signedState >= AddonManager.SIGNEDSTATE_SIGNED))throw new Error('uBlock signature rejected');
         await install.install();
       }
       Services.prefs.setBoolPref('minefox.ublock.initialized',true);

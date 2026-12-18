@@ -431,7 +431,7 @@ def plan_archive(path: Path, relative: str, previous: dict | None) -> tuple[dict
         if relative == "browser/omni.ja":
             required = {"modules/AboutNewTab.sys.mjs", "modules/HomePage.sys.mjs", "localization/en-US/branding/brand.ftl", DARK_THEME, BROWSER_INIT, PREFERENCES_INIT, PREFERENCES_CSS, SYNC_UI, DEFAULT_BROWSER}
             if not required.issubset(names):
-                raise PatchError("Expected Firefox 162.0 frontend entries are missing")
+                raise PatchError("Expected Firefox 162.0.1 frontend entries are missing")
         if not changes:
             if previous and current_hash == previous.get("sha256"):
                 return previous, None
@@ -479,8 +479,8 @@ def patch_runtime(runtime: Path, home: Path) -> dict:
         raise PatchError("Expected a runtime directory and home directory containing index.html")
     config = configparser.ConfigParser(interpolation=None)
     config.read(runtime / "application.ini", encoding="utf-8")
-    if config.get("App", "Version", fallback="") != "162.0":
-        raise PatchError("Only the reviewed Firefox 162.0 frontend is supported")
+    if config.get("App", "Version", fallback="") != "162.0.1":
+        raise PatchError("Only the reviewed Firefox 162.0.1 frontend is supported")
     manifest_path = runtime / MANIFEST_RELATIVE
     previous = json.loads(manifest_path.read_text(encoding="utf-8")) if manifest_path.exists() else {}
     if not isinstance(previous, dict) or (previous and (previous.get("schema_version") != 1 or previous.get("patcher_version") != PATCHER_VERSION)):
