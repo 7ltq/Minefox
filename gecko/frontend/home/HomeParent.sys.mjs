@@ -58,33 +58,10 @@ async function load() {
 }
 const readColors = () => Object.fromEntries(Object.entries({toolbar:'#000000',sidebar:'#000000',address:'#080808',tab:'#25272d',accent:'#93b4e7'}).map(([key,fallback])=>[key,Services.prefs.getStringPref('minefox.colors.'+key,fallback)]));
 const view = value => ({ chromeColors:readColors(), appearance: { ...value.appearance }, favorites: value.favorites.map(item => ({ ...item })), storageError: loadProblem ? 'Saved New Tab data could not be read. Restore defaults to recover; a backup will be kept.' : '' });
-// Keep one immutable JPEG in the parent for display. Blob IPC lets new
-// tabs share the bytes without serializing a multi-megabyte data URL.
-// Explicit reads and profile files keep their original, portable JSON format.
-let cachedPhoto;
-function displayState(value, isPrivate = false) {
-  const state = view(value);
-  const source = state.appearance.wallpaper;
-  if (!source || typeof Blob === 'undefined') {
-    if (!isPrivate) cachedPhoto = null;
-    return state;
-  }
-  if (source === cachedPhoto?.source) {
-    state.appearance.wallpaper = cachedPhoto.blob;
-  } else {
-    let bytes;
-    try {
-      bytes = Uint8Array.fromBase64(source.slice(source.indexOf(',') + 1));
-    } catch {
-      // Invalid legacy data must not prevent the user opening customization.
-      state.appearance.wallpaper = '';
-      return state;
-    }
-    const blob = new Blob([bytes], {type: 'image/jpeg'});
-    if (!isPrivate) cachedPhoto = {source, blob};
-    state.appearance.wallpaper = blob;
-  }
-  return state;
+// Send the validated JPEG string through the actor for every tab.
+// This also works after restoring tabs and restarting the runtime.
+function displayState(value) {
+  return view(value);
 }
 function broadcast(sender, state) {
   for (const client of clients) {

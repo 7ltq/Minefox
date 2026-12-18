@@ -125,7 +125,7 @@ def main():
         second = driver.command('POST','/window/new',{'type':'tab'})['handle']
         driver.command('POST','/window',{'handle':second}); driver.navigate(home)
         wait_for('second New Tab',lambda:driver.script("return document.documentElement.dataset.homeReady==='true';"))
-        image = driver.script("const done=arguments[arguments.length-1],img=new Image();img.onload=()=>done([img.naturalWidth,img.naturalHeight,img.src.startsWith('blob:')]);img.onerror=()=>done(false);img.src=document.documentElement.style.getPropertyValue('--wallpaper').split(String.fromCharCode(34))[1];",asynchronous=True)
+        image = driver.script("const done=arguments[arguments.length-1],img=new Image();img.onload=()=>done([img.naturalWidth,img.naturalHeight,img.src.startsWith('data:image/jpeg;base64,')]);img.onerror=()=>done(false);img.src=document.documentElement.style.getPropertyValue('--wallpaper').split(String.fromCharCode(34))[1];",asynchronous=True)
         require(image==[128,64,True],f'New Tab failed to display shared wallpaper: {image}')
         report['checks']['shared_photo_loaded']=True
         require(request('read')['appearance']['wallpaper']==wallpaper,'Second tab lost wallpaper')
@@ -153,6 +153,7 @@ def main():
         shutil.copytree(args.browser.resolve().parent.parent,moved)
         moved_browser = moved / 'runtime/MinefoxRuntime.exe'
         start(moved_browser)
+        wait_for('wallpaper visible after restart',lambda:driver.script("return document.documentElement.hasAttribute('has-wallpaper') && document.documentElement.style.getPropertyValue('--wallpaper').includes('data:image/jpeg;base64,');"))
         data = request('read')
         require(data['appearance']['wallpaper']==wallpaper and data['appearance']['background']=='#193858' and data['appearance']['search'] is False and data['favorites'][0]['label']=='Fixture','Moving package or restarting lost profile state')
         report['checks']['restart_and_relocated_package_preserve_state'] = True
