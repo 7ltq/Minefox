@@ -9,6 +9,7 @@ use std::{
     fs,
     io::{Read, Write},
     path::{Component, Path, PathBuf},
+    sync::atomic::{AtomicU64, Ordering},
     thread,
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
@@ -51,13 +52,15 @@ impl Drop for ImportStage {
 }
 
 pub fn identifier() -> String {
+    static NEXT_ID: AtomicU64 = AtomicU64::new(0);
     format!(
-        "{}-{}",
+        "{}-{}-{}",
         SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .unwrap_or_default()
             .as_nanos(),
-        std::process::id()
+        std::process::id(),
+        NEXT_ID.fetch_add(1, Ordering::Relaxed)
     )
 }
 
