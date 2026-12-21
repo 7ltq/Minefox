@@ -29,6 +29,7 @@
     state.cookieSnapshot = () => Array.from(Services.cookies.cookies, c => ({
       name:c.name,value:c.value,host:c.host,path:c.path,expiry:c.expiry,isSession:c.isSession,
       isSecure:c.isSecure,isHttpOnly:c.isHttpOnly,sameSite:c.sameSite,
+      schemeMap:c.schemeMap,isPartitioned:c.isPartitioned,
       originAttributes:c.originAttributes,
     }));
     state.clearCookies = () => new Promise(resolve => {
@@ -89,8 +90,8 @@
           record(reason);
           continue;
         }
-        const expiry = cookie.expiry > 100000000000 ? Math.floor(cookie.expiry / 1000) : cookie.expiry;
-        if(expiry > 0 && expiry <= now) {
+        const expirySeconds = cookie.expiry > 100000000000 ? Math.floor(cookie.expiry / 1000) : cookie.expiry;
+        if(expirySeconds > 0 && expirySeconds <= now) {
           skipped++;
           record('expired_cookie');
           continue;
@@ -99,8 +100,11 @@
           const result = Services.cookies.add(
             cookie.host, cookie.path, cookie.name, cookie.value,
             cookie.isSecure, cookie.isHttpOnly,
-            typeof cookie.isSession === 'boolean' ? cookie.isSession : expiry === 0,
-            expiry, cookie.originAttributes, cookie.sameSite
+            typeof cookie.isSession === 'boolean' ? cookie.isSession : expirySeconds === 0,
+            expirySeconds === 0 ? 0 : expirySeconds * 1000,
+            cookie.originAttributes, cookie.sameSite,
+            Number.isInteger(cookie.schemeMap) ? cookie.schemeMap : 0,
+            cookie.isPartitioned === true
           );
           if(result && result.result !== Ci.nsICookieValidation.eOK) {
             skipped++;
