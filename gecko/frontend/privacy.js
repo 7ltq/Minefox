@@ -43,6 +43,55 @@
       await state.writeCookieExport(picker.file.path);
       return true;
     };
+    state.importCookies = async () => {
+      const picker = Cc['@mozilla.org/filepicker;1'].createInstance(Ci.nsIFilePicker);
+      picker.init(window.browsingContext,'Import Minefox cookies',Ci.nsIFilePicker.modeOpen);
+      picker.appendFilter('JSON','*.json');
+      const answer=await new Promise(resolve=>picker.open(resolve));
+      if(answer!==Ci.nsIFilePicker.returnOK)return null;
+      const file = picker.file;
+      const info = await IOUtils.stat(file.path);
+      if(info.size > 20 * 1024 * 1024)throw new Error('Cookie file is larger than 20 MB');
+      const data = await IOUtils.readJSON(file.path);
+      if(!data || data.format !== 'minefox.cookies.v1' || !Array.isArray(data.cookies) || data.cookies.length > 50000)
+        throw new Error('Unsupported or invalid Minefox cookie export');
+      let imported = 0;
+      let skipped = 0;
+      const now = Math.floor(Date.now() / 1000);
+      for(const cookie of data.cookies) {
+        if(!cookie || typeof cookie !== 'object' ||
+          typeof cookie.host !== 'string' || !cookie.host || cookie.host.length > 255 ||
+          /[\\u0000-\\u0020/\\\\?#@]/.test(cookie.host) ||
+          typeof cookie.path !== 'string' || !cookie.path.startsWith('/') || /[\\u0000-\\u001f]/.test(cookie.path) ||
+          typeof cookie.name !== 'string' || typeof cookie.value !== 'string' ||
+          !Number.isSafeInteger(cookie.expiry) || cookie.expiry < 0 ||
+          typeof cookie.isSecure !== 'boolean' || typeof cookie.isHttpOnly !== 'boolean' ||
+          !Number.isInteger(cookie.sameSite) || cookie.sameSite < 0 || cookie.sameSite > 3 ||
+          !cookie.originAttributes || typeof cookie.originAttributes !== 'object' || Array.isArray(cookie.originAttributes)) {
+          skipped++;
+          continue;
+        }
+        if(cookie.expiry > 0 && cookie.expiry <= now) {
+          skipped++;
+          continue;
+        }
+        try {
+          const result = Services.cookies.add(
+            cookie.host, cookie.path, cookie.name, cookie.value,
+            cookie.isSecure, cookie.isHttpOnly, cookie.expiry === 0,
+            cookie.expiry, cookie.originAttributes, cookie.sameSite
+          );
+          if(result && result.result !== Ci.nsICookieValidation.eOK) {
+            skipped++;
+            continue;
+          }
+          imported++;
+        } catch(error) {
+          skipped++;
+        }
+      }
+      return { imported, skipped, total: data.cookies.length };
+    };
     state.writeCookieExport = path => IOUtils.writeJSON(path,{format:'minefox.cookies.v1',exportedAt:new Date().toISOString(),cookies:state.cookieSnapshot()},{tmpPath:path+'.tmp',permissions:0o600});
     state.openSettings = (category='minefoxPrivacy') => {
       document.getElementById('minefox-panel')?.hidePopup();
