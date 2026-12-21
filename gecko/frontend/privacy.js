@@ -66,20 +66,23 @@
           typeof cookie.name !== 'string' || typeof cookie.value !== 'string' ||
           !Number.isSafeInteger(cookie.expiry) || cookie.expiry < 0 ||
           typeof cookie.isSecure !== 'boolean' || typeof cookie.isHttpOnly !== 'boolean' ||
-          !Number.isInteger(cookie.sameSite) || cookie.sameSite < 0 || cookie.sameSite > 3 ||
+          !Number.isInteger(cookie.sameSite) || ![0, 1, 2, 256].includes(cookie.sameSite) ||
           !cookie.originAttributes || typeof cookie.originAttributes !== 'object' || Array.isArray(cookie.originAttributes)) {
           skipped++;
           continue;
         }
-        if(cookie.expiry > 0 && cookie.expiry <= now) {
+        const expiry = cookie.expiry > 100000000000
+          ? Math.floor(cookie.expiry / 1000)
+          : cookie.expiry;
+        if(expiry > 0 && expiry <= now) {
           skipped++;
           continue;
         }
         try {
           const result = Services.cookies.add(
             cookie.host, cookie.path, cookie.name, cookie.value,
-            cookie.isSecure, cookie.isHttpOnly, cookie.expiry === 0,
-            cookie.expiry, cookie.originAttributes, cookie.sameSite
+            cookie.isSecure, cookie.isHttpOnly, expiry === 0,
+            expiry, cookie.originAttributes, cookie.sameSite
           );
           if(result && result.result !== Ci.nsICookieValidation.eOK) {
             skipped++;
