@@ -71,7 +71,7 @@
       }
       let imported = 0;
       let skipped = 0;
-      const now = Date.now();
+      const now = Math.floor(Date.now() / 1000);
       for(let index = 0; index < data.cookies.length; index++) {
         const cookie = data.cookies[index];
         let reason = null;
@@ -89,7 +89,7 @@
           record(reason);
           continue;
         }
-        const expiry = cookie.expiry > 100000000000 ? cookie.expiry : cookie.expiry * 1000;
+        const expiry = cookie.expiry > 100000000000 ? Math.floor(cookie.expiry / 1000) : cookie.expiry;
         if(expiry > 0 && expiry <= now) {
           skipped++;
           record('expired_cookie');
@@ -113,12 +113,12 @@
           record('gecko_exception_' + (error?.name || 'Error'));
         }
       }
-      console.info(logPrefix, 'Import finished', {
+      console.info(logPrefix + ' Import finished ' + JSON.stringify({
         total: data.cookies.length,
         imported,
         skipped,
         reasons: { ...diagnostics },
-      });
+      }));
       return { imported, skipped, total: data.cookies.length, diagnostics: { ...diagnostics } };
     };
     state.writeCookieExport = path => IOUtils.writeJSON(path,{format:'minefox.cookies.v1',exportedAt:new Date().toISOString(),cookies:state.cookieSnapshot()},{tmpPath:path+'.tmp',permissions:0o600});
