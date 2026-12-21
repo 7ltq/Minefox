@@ -61,8 +61,8 @@
       for(const cookie of data.cookies) {
         if(!cookie || typeof cookie !== 'object' ||
           typeof cookie.host !== 'string' || !cookie.host || cookie.host.length > 255 ||
-          /[\\u0000-\\u0020/\\\\?#@]/.test(cookie.host) ||
-          typeof cookie.path !== 'string' || !cookie.path.startsWith('/') || /[\\u0000-\\u001f]/.test(cookie.path) ||
+          /[\x00-\x20/\\?#@]/.test(cookie.host) ||
+          typeof cookie.path !== 'string' || !cookie.path.startsWith('/') || /[\x00-\x1f]/.test(cookie.path) ||
           typeof cookie.name !== 'string' || typeof cookie.value !== 'string' ||
           !Number.isSafeInteger(cookie.expiry) || cookie.expiry < 0 ||
           typeof cookie.isSecure !== 'boolean' || typeof cookie.isHttpOnly !== 'boolean' ||
