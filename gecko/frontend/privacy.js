@@ -44,38 +44,55 @@
       return true;
     };
     state.importCookies = async () => {
+      const logPrefix = '[Minefox cookie import]';
+      const diagnostics = Object.create(null);
+      const record = reason => {
+        diagnostics[reason] = (diagnostics[reason] || 0) + 1;
+      };
       const picker = Cc['@mozilla.org/filepicker;1'].createInstance(Ci.nsIFilePicker);
       picker.init(window.browsingContext,'Import Minefox cookies',Ci.nsIFilePicker.modeOpen);
       picker.appendFilter('JSON','*.json');
       const answer=await new Promise(resolve=>picker.open(resolve));
       if(answer!==Ci.nsIFilePicker.returnOK)return null;
       const file = picker.file;
-      const info = await IOUtils.stat(file.path);
-      if(info.size > 20 * 1024 * 1024)throw new Error('Cookie file is larger than 20 MB');
-      const data = await IOUtils.readJSON(file.path);
-      if(!data || data.format !== 'minefox.cookies.v1' || !Array.isArray(data.cookies) || data.cookies.length > 50000)
-        throw new Error('Unsupported or invalid Minefox cookie export');
+      let data;
+      try {
+        const info = await IOUtils.stat(file.path);
+        if(info.size > 20 * 1024 * 1024)throw new Error('Cookie file is larger than 20 MB');
+        data = await IOUtils.readJSON(file.path);
+      } catch(error) {
+        console.error(logPrefix, 'Could not read cookie file:', error?.name || 'Error', error?.message || String(error));
+        throw error;
+      }
+      if(!data || data.format !== 'minefox.cookies.v1' || !Array.isArray(data.cookies) || data.cookies.length > 50000) {
+        const error = new Error('Unsupported or invalid Minefox cookie export');
+        console.error(logPrefix, error.message);
+        throw error;
+      }
       let imported = 0;
       let skipped = 0;
       const now = Date.now();
-      for(const cookie of data.cookies) {
-        if(!cookie || typeof cookie !== 'object' ||
-          typeof cookie.host !== 'string' || !cookie.host || cookie.host.length > 255 ||
-          /[\x00-\x20/\\?#@]/.test(cookie.host) ||
-          typeof cookie.path !== 'string' || !cookie.path.startsWith('/') || /[\x00-\x1f]/.test(cookie.path) ||
-          typeof cookie.name !== 'string' || typeof cookie.value !== 'string' ||
-          !Number.isSafeInteger(cookie.expiry) || cookie.expiry < 0 ||
-          typeof cookie.isSecure !== 'boolean' || typeof cookie.isHttpOnly !== 'boolean' ||
-          !Number.isInteger(cookie.sameSite) || ![0, 1, 2, 256].includes(cookie.sameSite) ||
-          !cookie.originAttributes || typeof cookie.originAttributes !== 'object' || Array.isArray(cookie.originAttributes)) {
+      for(let index = 0; index < data.cookies.length; index++) {
+        const cookie = data.cookies[index];
+        let reason = null;
+        if(!cookie || typeof cookie !== 'object') reason = 'invalid_cookie_object';
+        else if(typeof cookie.host !== 'string' || !cookie.host || cookie.host.length > 255 || /[\\x00-\\x20/\\\\?#@]/.test(cookie.host)) reason = 'invalid_host';
+        else if(typeof cookie.path !== 'string' || !cookie.path.startsWith('/') || /[\\x00-\\x1f]/.test(cookie.path)) reason = 'invalid_path';
+        else if(typeof cookie.name !== 'string' || typeof cookie.value !== 'string') reason = 'invalid_name_or_value_type';
+        else if(!Number.isSafeInteger(cookie.expiry) || cookie.expiry < 0) reason = 'invalid_expiry';
+        else if(typeof cookie.isSecure !== 'boolean') reason = 'invalid_secure_flag';
+        else if(typeof cookie.isHttpOnly !== 'boolean') reason = 'invalid_http_only_flag';
+        else if(!Number.isInteger(cookie.sameSite) || ![0, 1, 2, 256].includes(cookie.sameSite)) reason = 'invalid_same_site';
+        else if(!cookie.originAttributes || typeof cookie.originAttributes !== 'object' || Array.isArray(cookie.originAttributes)) reason = 'invalid_origin_attributes';
+        if(reason) {
           skipped++;
+          record(reason);
           continue;
         }
-        const expiry = cookie.expiry > 100000000000
-          ? cookie.expiry
-          : cookie.expiry * 1000;
+        const expiry = cookie.expiry > 100000000000 ? cookie.expiry : cookie.expiry * 1000;
         if(expiry > 0 && expiry <= now) {
           skipped++;
+          record('expired_cookie');
           continue;
         }
         try {
@@ -87,14 +104,22 @@
           );
           if(result && result.result !== Ci.nsICookieValidation.eOK) {
             skipped++;
+            record('gecko_rejected_' + String(result.result));
             continue;
           }
           imported++;
         } catch(error) {
           skipped++;
+          record('gecko_exception_' + (error?.name || 'Error'));
         }
       }
-      return { imported, skipped, total: data.cookies.length };
+      console.info(logPrefix, 'Import finished', {
+        total: data.cookies.length,
+        imported,
+        skipped,
+        reasons: { ...diagnostics },
+      });
+      return { imported, skipped, total: data.cookies.length, diagnostics: { ...diagnostics } };
     };
     state.writeCookieExport = path => IOUtils.writeJSON(path,{format:'minefox.cookies.v1',exportedAt:new Date().toISOString(),cookies:state.cookieSnapshot()},{tmpPath:path+'.tmp',permissions:0o600});
     state.openSettings = (category='minefoxPrivacy') => {
