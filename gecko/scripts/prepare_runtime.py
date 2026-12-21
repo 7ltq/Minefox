@@ -13,6 +13,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import tomllib
 import urllib.request
 import uuid
 from datetime import datetime, timezone
@@ -20,6 +21,8 @@ from pathlib import Path
 from brand_windows import brand
 
 ROOT = Path(__file__).resolve().parents[2]
+
+WORKSPACE_VERSION = tomllib.loads((ROOT / "Cargo.toml").read_text(encoding="utf-8"))["workspace"]["package"]["version"]
 
 
 def prune_backups(output: Path, keep: int = 1, active: set[Path] | None = None) -> list[str]:
@@ -219,7 +222,7 @@ def package_core(output: Path, launcher: Path, lock: dict, core: Path, cache: Pa
         icons.mkdir(parents=True, exist_ok=True)
         shutil.copy2(icon, icons / "main-window.ico")
     manifest = {
-        "application": "Minefox", "version": "0.24.2", "engine": "Gecko",
+        "application": "Minefox", "version": WORKSPACE_VERSION, "engine": "Gecko",
         "firefox_version": lock["version"], "locale": lock["locale"],
         "upstream_source_revision": lock["source_revision"], "upstream_installer_url": lock["installer_url"],
         "upstream_installer_sha256": lock["installer_sha256"],

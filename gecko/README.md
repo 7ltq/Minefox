@@ -1,6 +1,6 @@
 # Minefox Gecko implementation
 
-Version 0.24.0 uses the official checksum-pinned Firefox 162.0.1 en-US Windows runtime, its own Rust launcher, native Windows resource branding and own frontend modules. Both native process descriptions read Minefox. Startup/splash logos and the first-launch dialog use Minefox branding. Account-menu product advertisements are disabled in the source and mobile-client copy identifies Firefox accurately. Sync is explicitly a Mozilla service.
+Version 0.24.3 uses the official checksum-pinned Firefox 162.0.1 en-US Windows runtime, its own Rust launcher, native Windows resource branding and own frontend modules. Both native process descriptions read Minefox. Startup/splash logos and the first-launch dialog use Minefox branding. Account-menu product advertisements are disabled in the source and mobile-client copy identifies Firefox accurately. Sync is explicitly a Mozilla service.
 
 ## Identity and native code
 
@@ -14,7 +14,7 @@ Normal windows use AppUserModelID `Minefox.Desktop`, with a separate private-win
 
 The frontend patcher accepts only reviewed 162.0.1 structures. It changes brand strings, surface logos, theme, native CSS, homepage/new-tab routing and adds `frontend/minefox.js` to the trusted browser-init script. It does not enable AutoConfig or relax add-on signing.
 
-Native Privacy and Tabs & appearance categories integrate with about:preferences routing and controls. The fox menu uses a native panel. Automatic pausing runs once per minute after startup, with an adjustable two-minute idle threshold. Native TabUnloader eligibility, SessionStore flushing and non-forced discard are used. Active/pinned tabs, private browsing, media/Picture-in-Picture/WebRTC, active downloads, filled forms and explicit keep-awake markers are protected. Native beforeunload/dialog checks remain active. Selected paused tabs restore normally. Back/forward document caching defaults to two entries and remains adjustable; URL history and closed-tab undo are retained.
+Native Privacy and Tabs & appearance categories integrate with about:preferences routing and controls. Cookie exports using `minefox.cookies.v1` can be imported from the Cookies and site data section; existing matching cookies are replaced, expired or invalid entries are skipped, and the import never clears unrelated profile data. The fox menu uses a native panel. Automatic pausing runs once per minute after startup, with an adjustable two-minute idle threshold. Native TabUnloader eligibility, SessionStore flushing and non-forced discard are used. Active/pinned tabs, private browsing, media/Picture-in-Picture/WebRTC, active downloads, filled forms and explicit keep-awake markers are protected. Native beforeunload/dialog checks remain active. Selected paused tabs restore normally. Back/forward document caching defaults to two entries and remains adjustable; URL history and closed-tab undo are retained.
 
 There is no spare preallocated content processes. Session tabs restore on demand. The Rust launcher exits after spawning the engine. Patched archives retain Mozilla's optimized central-directory-first format and startup read-ahead, adjusted for changed entry sizes. Unchanged entries and repeated output are verified byte-for-byte; unknown structures fail closed.
 

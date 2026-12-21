@@ -279,7 +279,7 @@ fn main() -> ExitCode {
     match run() {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
-            report_error(&error, !env::args_os().any(|arg| arg == "--import-only"));
+            report_error(&error, !env::args_os().any(|arg| arg == "--import-only" || arg == "--check-runtime"));
             ExitCode::FAILURE
         }
     }
