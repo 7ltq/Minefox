@@ -98,16 +98,7 @@ jobs:
           foreach ($asset in $assets) {
             if (-not (Test-Path -LiteralPath $asset -PathType Leaf)) { throw "Release asset is missing: $asset" }
           }
-          $notes = @"
-          ## Minefox $version
-
-          - Import Minefox cookie exports in `minefox.cookies.v1` JSON format from Privacy → Cookies and site data.
-          - Invalid and expired cookie entries are skipped; existing matching cookies are replaced.
-          - Includes the verified Windows installer and portable ZIP.
-          "@
-          $notesPath = Join-Path $env:RUNNER_TEMP 'minefox-release-notes.md'
-          Set-Content -LiteralPath $notesPath -Value $notes -Encoding utf8
-          gh release create $tag @assets --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --title "Minefox $version" --notes-file $notesPath --latest
+          gh release create $tag @assets --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --title "Minefox $version" --notes "Adds Minefox JSON cookie import. Invalid and expired entries are skipped; matching cookies are replaced. Includes the portable ZIP and verified Windows installer." --latest
           if ($LASTEXITCODE -ne 0) { throw 'GitHub Release publication failed' }
       - uses: actions/upload-artifact@v4
         with:
