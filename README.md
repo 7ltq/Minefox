@@ -27,11 +27,11 @@ The pencil opens background colors, a local wallpaper, layout and switches for t
 | Engine & extensions | Gecko 162.0.1 with signed Firefox WebExtension compatibility; uBlock Origin included |
 | Search | Qwant for normal and private windows; search suggestions off by default |
 | Privacy | Strict tracking protection, partitioned cookies, HTTPS-Only and Global Privacy Control |
-| Your controls | Cookie deletion/export, optional cleanup on exit, script blocking, fingerprinting/letterboxing, WebRTC and referrer controls |
+| Your controls | Cookie import/export/deletion, optional cleanup on exit, script blocking, fingerprinting/letterboxing, WebRTC and referrer controls |
 | Tabs & memory | Adjustable idle pausing, protected active/media/form tabs, keep-awake markers and memory reclamation after closing tabs |
 | Small tools | Copy a link without known tracking parameters; copy all web tab links; native layout and density controls |
 
-The prominent **Privacy** entry and toolbar button lead to native settings. Cookie exports contain sign-in secrets; keep them private. Fingerprinting options and the Mullvad connection-check link do not provide Tor routing, VPN control or Tor-level anonymity.
+The prominent **Privacy** entry and toolbar button lead to native settings. Import a `minefox.cookies.v1` JSON export from Cookies and site data; existing matching cookies are replaced, and expired or invalid entries are skipped. Cookie exports contain sign-in secrets; keep them private. Fingerprinting options and the Mullvad connection-check link do not provide Tor routing, VPN control or Tor-level anonymity.
 
 <details><summary>Privacy settings preview</summary>
 <p><img src="assets/screenshots/privacy.png" alt="Minefox native Privacy settings in an automated test profile" width="960"></p>
