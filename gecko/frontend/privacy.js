@@ -27,7 +27,7 @@
       Services.prefs.setBoolPref('minefox.ublock.initialized',true);
     })().catch(error=>console.error('Minefox uBlock installation:',error));
     state.cookieSnapshot = () => Array.from(Services.cookies.cookies, c => ({
-      name:c.name,value:c.value,host:c.host,path:c.path,expiry:c.expiry,
+      name:c.name,value:c.value,host:c.host,path:c.path,expiry:c.expiry,isSession:c.isSession,
       isSecure:c.isSecure,isHttpOnly:c.isHttpOnly,sameSite:c.sameSite,
       originAttributes:c.originAttributes,
     }));
@@ -57,7 +57,7 @@
         throw new Error('Unsupported or invalid Minefox cookie export');
       let imported = 0;
       let skipped = 0;
-      const now = Math.floor(Date.now() / 1000);
+      const now = Date.now();
       for(const cookie of data.cookies) {
         if(!cookie || typeof cookie !== 'object' ||
           typeof cookie.host !== 'string' || !cookie.host || cookie.host.length > 255 ||
@@ -72,8 +72,8 @@
           continue;
         }
         const expiry = cookie.expiry > 100000000000
-          ? Math.floor(cookie.expiry / 1000)
-          : cookie.expiry;
+          ? cookie.expiry
+          : cookie.expiry * 1000;
         if(expiry > 0 && expiry <= now) {
           skipped++;
           continue;
@@ -81,7 +81,8 @@
         try {
           const result = Services.cookies.add(
             cookie.host, cookie.path, cookie.name, cookie.value,
-            cookie.isSecure, cookie.isHttpOnly, expiry === 0,
+            cookie.isSecure, cookie.isHttpOnly,
+            typeof cookie.isSession === 'boolean' ? cookie.isSession : expiry === 0,
             expiry, cookie.originAttributes, cookie.sameSite
           );
           if(result && result.result !== Ci.nsICookieValidation.eOK) {
