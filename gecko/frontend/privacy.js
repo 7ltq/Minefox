@@ -76,8 +76,8 @@
         const cookie = data.cookies[index];
         let reason = null;
         if(!cookie || typeof cookie !== 'object') reason = 'invalid_cookie_object';
-        else if(typeof cookie.host !== 'string' || !cookie.host || cookie.host.length > 255 || /[\\x00-\\x20/\\\\?#@]/.test(cookie.host)) reason = 'invalid_host';
-        else if(typeof cookie.path !== 'string' || !cookie.path.startsWith('/') || /[\\x00-\\x1f]/.test(cookie.path)) reason = 'invalid_path';
+        else if(typeof cookie.host !== 'string' || !cookie.host || cookie.host.length > 255 || /[\x00-\x20/\\?#@]/.test(cookie.host)) reason = 'invalid_host';
+        else if(typeof cookie.path !== 'string' || !cookie.path.startsWith('/') || /[\x00-\x1f]/.test(cookie.path)) reason = 'invalid_path';
         else if(typeof cookie.name !== 'string' || typeof cookie.value !== 'string') reason = 'invalid_name_or_value_type';
         else if(!Number.isSafeInteger(cookie.expiry) || cookie.expiry < 0) reason = 'invalid_expiry';
         else if(typeof cookie.isSecure !== 'boolean') reason = 'invalid_secure_flag';
