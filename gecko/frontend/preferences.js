@@ -142,7 +142,11 @@ function initMinefoxPreferences() {
   action(cookieActions, 'Export cookies…', 'minefox-export-cookies', async () => {
     if (await state().exportCookies()) cookieStatus.textContent = 'Cookies exported.';
   }, cookieStatus);
-  note(cookies, 'Cookie exports contain sign-in secrets. Keep the JSON file private.');
+  action(cookieActions, 'Import cookies…', 'minefox-import-cookies', async () => {
+    const result = await state().importCookies();
+    if (result) cookieStatus.textContent = `${result.imported} cookies imported; ${result.skipped} skipped.`;
+  }, cookieStatus);
+  note(cookies, 'Import Minefox cookie exports in JSON format. Existing matching cookies are replaced. Cookie files contain sign-in secrets; keep them private.');
   const web = group(privacy, 'Web protection');
   toggle(web, 'Block website JavaScript', 'javascript.enabled', true);
   note(web, 'Applies to new page loads. Interactive websites may stop working.');
